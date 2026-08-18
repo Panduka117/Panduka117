@@ -107,3 +107,75 @@ export const QUALITY = {
     shadows: true,
   },
 };
+
+// =====================================================================
+//  WEAPON - FALTO-1 "Salvager" charged-particle rifle
+// ---------------------------------------------------------------------
+//  Manufacturer: Orbital Foundry.  Class R-1 standard issue.
+//
+//  AMMUNITION MATHS (this is where the numbers come from):
+//      magazine   15 rounds loaded
+//    + 5 reloads x 15 = 75 rounds carried
+//    ------------------------------------
+//      TOTAL      90 rounds
+//
+//  If you would rather have the 30-round cell from the spec sheet,
+//  change magazineSize to 30 and reserveAmmo to 150. You will then get
+//  five reloads out of 180 total rounds instead of 90.
+// =====================================================================
+
+export const WEAPON = {
+  name: 'FALTO-1',
+
+  // --- Ammunition ---
+  magazineSize:  15,
+  reserveAmmo:   75,   // spare rounds carried (5 full reloads)
+  reloadTime:    1.8,  // seconds, from the spec sheet
+
+  // --- Ballistics ---
+  // "Hitscan" means the shot lands instantly along a straight line,
+  // rather than a projectile travelling through the air. Nearly every
+  // shooter does this for rifles: it feels responsive and is far
+  // simpler to get right.
+  damage:        35,
+  maxRange:      120,  // metres
+  fireRate:      360,  // rounds per minute
+  burstCount:    3,    // rounds per trigger pull in BURST mode
+  burstDelay:    0.06, // seconds between rounds inside a burst
+
+  // --- Accuracy ---
+  // Spread is a cone half-angle in degrees. Zero would be a laser;
+  // a little spread makes sustained fire feel less robotic.
+  spreadHip:     0.9,
+  spreadPerShot: 0.5,  // added per shot fired, so accuracy degrades
+  spreadMax:     3.0,
+  spreadRecover: 2.0,  // degrees recovered per second
+  //
+  // These two must be balanced against the fire rate or the mechanic
+  // does nothing at all. At 360 RPM the gun fires 6 rounds a second:
+  //     gained   6 x 0.5 = 3.0 deg/sec while firing
+  //     lost               2.0 deg/sec always
+  //     net              + 1.0 deg/sec while holding the trigger
+  // So the cone widens from 0.9 to the 3.0 cap after about two
+  // seconds of sustained fire, and takes about one second to settle
+  // once you stop. If recovery were faster than the gain, spread would
+  // never grow and the whole system would be invisible.
+
+  // --- Recoil (how far the view kicks) ---
+  recoilPitch:   0.016, // radians upward per shot
+  recoilYaw:     0.006, // radians sideways, randomised left/right
+  recoilRecover: 9.0,   // how fast the view settles back
+
+  // --- Where the weapon sits on screen ---
+  // The weapon is drawn by its own camera at a NARROWER field of view
+  // than the world (55 vs 75 degrees). A wide FOV distorts anything
+  // held near the eye, making the rifle look bloated and splayed.
+  viewFov:       55,
+  viewPosition:  { x: 0.16, y: -0.15, z: -0.43 },
+  viewScale:     0.55,
+  swayAmount:    0.020, // how much it lags behind when you turn
+  bobAmount:     0.014,
+
+  // --- Audio ---
+  volume:        0.5,
+};

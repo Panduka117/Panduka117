@@ -33,7 +33,10 @@ To stop the game, press `Ctrl + C` in the terminal.
 | Mouse | Look around |
 | `Shift` | Sprint |
 | `Space` | Jump |
-| `R` | Teleport back to the spawn point |
+| Left click | Fire |
+| `R` | Reload |
+| `B` | Switch fire mode (semi-auto / 3-round burst) |
+| `P` | Teleport back to the spawn point |
 | `Esc` | Release the mouse |
 
 ### Controls — tablet and phone
@@ -46,6 +49,8 @@ Hold the device in **landscape**.
 | Drag on the **left** half | Walk. A thumbstick appears wherever your thumb lands. |
 | Push the stick **to the edge** | Sprint. The ring turns amber. |
 | Drag on the **right** half | Look around |
+| **FIRE** button | Shoot |
+| **RELOAD** button | Change magazine |
 | **JUMP** button | Jump |
 | **⛶** button (top right) | Fullscreen |
 
@@ -84,10 +89,17 @@ src/
     Collision.js      Stops the player walking through walls
   player/
     Player.js         The first-person controller
+  weapon/
+    Weapon.js         Ammo, fire modes, reloading, hit detection
+    ViewModel.js      The rifle you see, and its muzzle flash
+    Impacts.js        Sparks and scorch marks where rounds land
+  audio/
+    Audio.js          Every sound, generated in code
   world/
     Colony.js         Builds the level
     Materials.js      The colour palette
     Sky.js            Gradient sky and fog
+    Targets.js        Practice targets in the plaza
 tools/
   build-standalone.mjs  Packs the game into one .html file
   build-artifact.mjs    Body-only build for hosting
@@ -95,6 +107,7 @@ tools/
 tests/
   physics.test.mjs    Automated checks for movement and collision
   touch.test.mjs      Automated checks for the tablet controls
+  weapon.test.mjs     Automated checks for the FALTO-1
 ```
 
 ### Commands
@@ -106,6 +119,7 @@ tests/
 | `npm run fonts` | Re-download and embed the typefaces (needs internet) |
 | `npm test` | Run the movement and collision checks |
 | `npm run test:touch` | Run the tablet control checks |
+| `npm run test:weapon` | Run the weapon checks |
 
 ### Want to change how the game feels?
 
@@ -120,6 +134,8 @@ Some things worth trying:
 - `sunPosition` — move the sun and watch every shadow in the colony swing round
 - `touchLookSensitivity` — how fast dragging turns the view on a tablet
 - `touchRunThreshold` — how far the thumbstick must go before you sprint
+- `magazineSize` / `reserveAmmo` — how much ammunition you carry
+- `damage`, `fireRate`, `reloadTime` — how the rifle performs
 
 ---
 
@@ -142,7 +158,7 @@ You should see a list of `PASS` results.
 
 - [x] **Stage 1a** — Player controller + colony environment
 - [x] **Stage 1a.1** — Touch controls and a single-file tablet build
-- [ ] **Stage 1b** — Weapon: firing, ammo, reload, muzzle flash
+- [x] **Stage 1b** — FALTO-1 rifle: firing, ammo, reload, muzzle flash
 - [ ] **Stage 1c** — The creature: model, health, damage reactions
 - [ ] **Stage 1d** — Creature AI: wander, detect, chase, attack
 - [ ] **Stage 1e** — Civilian NPCs
@@ -160,6 +176,28 @@ spawns at the south end, passes a military checkpoint, walks up through the
 colony, and arrives at an open plaza at the north end. That plaza is
 deliberately kept clear of obstacles — it is where the creature encounter will
 happen in a later stage.
+
+**The FALTO-1 rifle.** A charged-particle rifle by the fictional Orbital
+Foundry. It carries **90 rounds total**: 15 in the magazine plus 75 spare,
+which is exactly **5 reloads**. Reloading is not wasteful — a partial
+magazine is topped up rather than thrown away, so a tactical reload costs
+only the rounds you actually fired.
+
+Shots are *hitscan*: they land instantly along a straight line rather than
+travelling as a projectile. Almost every shooter does this for rifles
+because it feels responsive and is far simpler to get right.
+
+Two numbers have to stay balanced or the accuracy system does nothing.
+At 360 RPM the rifle fires 6 rounds a second, so it gains
+`6 x spreadPerShot` degrees of spread per second while gaining back
+`spreadRecover` degrees per second always. If recovery is the larger of
+the two, the cone can never widen and the mechanic is invisible.
+
+**Sound.** There are no audio files. Every sound is built at runtime from
+filtered noise and oscillators. The rifle report is four layers stacked —
+a supersonic crack, the main blast, a low thump, and the tail slapping
+back off the buildings — with the pitch varied per shot so automatic fire
+does not sound like one clip stuttering.
 
 **Art direction.** Early-2000s sci-fi: a limited palette, flat untextured
 surfaces, a low sun for long shadows and strong silhouettes, heavy distance

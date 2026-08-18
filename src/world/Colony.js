@@ -99,8 +99,13 @@ export class Colony {
     sun.shadow.camera.bottom = -d;
     sun.shadow.camera.near   = 1;
     sun.shadow.camera.far    = 200;
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.03;
+    // Shadow "acne" is the stripy moire that appears on surfaces lit at
+    // a grazing angle, where the shadow map cannot decide whether a
+    // pixel is in light or shade. normalBias nudges the lookup along
+    // the surface normal and is the effective cure; too much of it and
+    // shadows visibly detach from their objects, so it is kept modest.
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.05;
     this.scene.add(sun);
     this.sun = sun;
 
@@ -169,11 +174,21 @@ export class Colony {
   _buildPerimeter() {
     const H = 7, T = 1.2, EXT = 40;
 
-    // North wall has a gap where the road continues (blocked by a
-    // blast door, so the area still reads as sealed).
-    this._box(-14.5, H / 2, -EXT, 51, H, T, MAT.hullDark);
-    this._box( 14.5, H / 2, -EXT, 51, H, T, MAT.hullDark);
-    this._box(  0,   H / 2, -EXT, 9,  H, T, MAT.hullMid);   // blast door
+    // North wall has a gap where the road continues, filled by a blast
+    // door so the area still reads as sealed.
+    //
+    // The three pieces must MEET, not overlap. Two coplanar faces at
+    // the same depth make the graphics card flip between them pixel by
+    // pixel, which shows up as a shimmering striped mess (z-fighting).
+    //
+    //   door spans x -4.5 .. 4.5   (9 wide, centred on the road)
+    //   each wing spans 4.5 .. 40  (35.5 wide, centred at 22.25)
+    const DOOR = 9;
+    const wing = EXT - DOOR / 2;               // 35.5
+    const wingC = DOOR / 2 + wing / 2;         // 22.25
+    this._box(-wingC, H / 2, -EXT, wing, H, T, MAT.hullDark);
+    this._box( wingC, H / 2, -EXT, wing, H, T, MAT.hullDark);
+    this._box(  0,    H / 2, -EXT, DOOR, H, T, MAT.hullMid); // blast door
     this._decor(0, 4.2, -EXT + 0.7, 6.5, 0.3, 0.1, MAT.glowRed);
 
     // South, east, west walls.

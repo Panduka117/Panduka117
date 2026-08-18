@@ -47,6 +47,16 @@ export class Player {
     this._motion  = new THREE.Vector3();
     this._move    = { x: 0, y: 0 }; // analog input from keyboard or thumbstick
     this._look    = { x: 0, y: 0 }; // look delta in radians
+
+    // Recoil pushed in by the weapon.
+    //
+    // This is an OFFSET added to the camera at the moment it is
+    // positioned — it is deliberately NOT added to yaw/pitch. If it
+    // were, every frame would add the kick again on top of the last
+    // one and the view would spin off into the sky. As an offset it
+    // simply decays back to zero and the player's aim is untouched.
+    this.recoilPitch = 0;
+    this.recoilYaw = 0;
   }
 
   // The speed an upward jump needs to start at, to reach jumpHeight.
@@ -192,7 +202,9 @@ export class Player {
     // which is exactly what a first-person camera needs — any other
     // order makes the view roll sideways when you look around.
     this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = this.yaw;
-    this.camera.rotation.x = this.pitch;
+    this.camera.rotation.y = this.yaw + this.recoilYaw;
+    this.camera.rotation.x = THREE.MathUtils.clamp(
+      this.pitch + this.recoilPitch, -PLAYER.maxPitch, PLAYER.maxPitch
+    );
   }
 }

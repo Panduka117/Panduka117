@@ -9,6 +9,7 @@ const canvas   = document.getElementById('game');
 const overlay  = document.getElementById('overlay');
 const crosshair = document.getElementById('crosshair');
 const debugBox = document.getElementById('debug');
+const ammoBox  = document.getElementById('ammo');
 
 const game = new Game(canvas);
 game.start();
@@ -26,10 +27,16 @@ game.start();
 function showHUD(visible) {
   crosshair.classList.toggle('hud-hidden', !visible);
   debugBox.classList.toggle('hud-hidden', !visible);
+  ammoBox.classList.toggle('hud-hidden', !visible);
   game.touch.setVisible(visible && game.isTouch);
 }
 
 function startGame() {
+  // Browsers block audio until the player interacts with the page, so
+  // the sound system is switched on by the very same tap or click that
+  // starts the game.
+  game.audio.init();
+
   if (game.isTouch) {
     overlay.classList.add('hidden');
     showHUD(true);
@@ -58,7 +65,9 @@ document.body.classList.add(game.isTouch ? 'is-touch' : 'is-desktop');
 //  Debug keys (development only — these will not exist in the final game)
 // ---------------------------------------------------------------------
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyR') game.resetPlayer();
+  // R is the reload key, so the debug respawn moved to P.
+  if (e.code === 'KeyP') game.resetPlayer();
+  if (e.code === 'KeyB') game.weapon.toggleFireMode();
 });
 
 // ---------------------------------------------------------------------
@@ -69,6 +78,11 @@ const el = {
   pos: document.getElementById('dbg-pos'),
   spd: document.getElementById('dbg-spd'),
   gnd: document.getElementById('dbg-gnd'),
+  mag: document.getElementById('ammo-mag'),
+  reserve: document.getElementById('ammo-reserve'),
+  mode: document.getElementById('ammo-mode'),
+  reloads: document.getElementById('ammo-reloads'),
+  status: document.getElementById('ammo-status'),
 };
 
 let fpsAccum = 0, fpsFrames = 0, fpsDisplay = 0, uiTimer = 0;
@@ -86,6 +100,26 @@ game.onFrame((dt) => {
 
   if (uiTimer < 0.1) return; // only refresh the text 10x a second
   uiTimer = 0;
+
+  // --- Ammunition ---
+  const w = game.weapon;
+  el.mag.textContent = w.magazine;
+  el.reserve.textContent = `/ ${w.reserve}`;
+  el.mode.textContent = w.mode;
+  el.reloads.textContent = w.reloadsLeft;
+
+  // Colour the round count by how much trouble you are in.
+  el.mag.classList.toggle('low', w.magazine > 0 && w.magazine <= 5);
+  el.mag.classList.toggle('empty', w.magazine === 0);
+
+  el.status.textContent = w.reloading ? 'RELOADING'
+    : (w.magazine === 0 ? (w.reserve > 0 ? 'PRESS RELOAD' : 'OUT OF AMMO') : '');
+
+  // Open the crosshair to match the current spread, so the player can
+  // see their accuracy degrade during sustained fire.
+  const px = 18 + (w.spread - 0.9) * 11;
+  crosshair.style.width = `${px}px`;
+  crosshair.style.height = `${px}px`;
 
   const p = game.player;
   el.fps.textContent = fpsDisplay;

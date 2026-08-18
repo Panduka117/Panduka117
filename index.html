@@ -182,11 +182,29 @@
       transform: scale(0.92);
     }
 
-    /* Bottom-right, clear of the screen edge and any rounded corners. */
+    /* FIRE is the largest and lowest-right, where the thumb rests.
+       JUMP sits above it and RELOAD inboard of it. */
+    .tc-fire {
+      width: 106px; height: 106px;
+      font-size: 0.8rem;
+      border-color: rgba(255, 163, 60, 0.62);
+      background: rgba(46, 26, 8, 0.42);
+      color: #ffd7a6;
+      right: calc(26px + env(safe-area-inset-right));
+      bottom: calc(30px + env(safe-area-inset-bottom));
+    }
+    .tc-fire.tc-pressed { background: rgba(255, 163, 60, 0.45); }
+
     .tc-jump {
-      width: 92px; height: 92px;
-      right: calc(28px + env(safe-area-inset-right));
-      bottom: calc(34px + env(safe-area-inset-bottom));
+      width: 74px; height: 74px;
+      right: calc(40px + env(safe-area-inset-right));
+      bottom: calc(150px + env(safe-area-inset-bottom));
+    }
+    .tc-reload {
+      width: 74px; height: 74px;
+      font-size: 0.6rem;
+      right: calc(146px + env(safe-area-inset-right));
+      bottom: calc(52px + env(safe-area-inset-bottom));
     }
     .tc-fs {
       width: 46px; height: 46px;
@@ -198,7 +216,9 @@
     /* Short landscape screens: pull the jump button in a little so it
        does not overlap the bottom edge on a phone. */
     @media (max-height: 480px) {
-      .tc-jump { width: 76px; height: 76px; bottom: 18px; right: 18px; }
+      .tc-fire   { width: 84px; height: 84px; bottom: 16px; right: 16px; }
+      .tc-jump   { width: 62px; height: 62px; bottom: 112px; right: 26px; }
+      .tc-reload { width: 62px; height: 62px; bottom: 30px; right: 112px; }
     }
 
     /* ---- Which control list does the overlay show? ----
@@ -217,6 +237,49 @@
       bottom: auto;
     }
 
+    /* ================= Ammunition readout ================= */
+    #ammo {
+      position: fixed;
+      right: calc(26px + env(safe-area-inset-right));
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      z-index: 5; pointer-events: none;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+    }
+    /* On a tablet the buttons occupy that corner, so the readout moves
+       to the top-right instead. */
+    body.is-touch #ammo {
+      bottom: auto;
+      top: calc(74px + env(safe-area-inset-top));
+    }
+
+    #ammo .rounds {
+      font-size: 2.5rem; font-weight: 600; line-height: 1;
+      color: #eaf6f8;
+      letter-spacing: 0.02em;
+    }
+    #ammo .rounds.low   { color: var(--hud-amber); }
+    #ammo .rounds.empty { color: #ff5245; animation: blink 0.65s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0.25; } }
+
+    #ammo .reserve {
+      font-size: 1.05rem; font-weight: 500;
+      color: var(--hud-dim); margin-left: 0.15em;
+    }
+    #ammo .meta {
+      font-size: 0.62rem; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--hud-teal); opacity: 0.85; margin-top: 0.3rem;
+    }
+    #ammo .reloading {
+      font-size: 0.66rem; letter-spacing: 0.24em; text-transform: uppercase;
+      color: var(--hud-amber); margin-top: 0.25rem; min-height: 1em;
+    }
+
+    /* The crosshair opens up as sustained fire spoils the accuracy,
+       so the spread is something you can see rather than guess at. */
+    #crosshair { transition: width 0.08s linear, height 0.08s linear; }
+
     .hud-hidden { display: none !important; }
   </style>
 </head>
@@ -224,6 +287,12 @@
   <canvas id="game"></canvas>
 
   <div id="crosshair" class="hud-hidden"></div>
+
+  <div id="ammo" class="hud-hidden">
+    <div><span class="rounds" id="ammo-mag">15</span><span class="reserve" id="ammo-reserve">/ 75</span></div>
+    <div class="meta"><span id="ammo-mode">SEMI</span> &middot; <span id="ammo-reloads">5</span> RELOADS LEFT</div>
+    <div class="reloading" id="ammo-status"></div>
+  </div>
 
   <div id="debug" class="hud-hidden">
     <div><span class="k">FPS</span> <span id="dbg-fps">--</span></div>
@@ -233,20 +302,25 @@
   </div>
 
   <div id="overlay">
-    <div class="sub">Colonial Defence Force &mdash; Vertical Slice 0.1</div>
+    <div class="sub">Colonial Defence Force &mdash; Vertical Slice 0.2</div>
     <h1>Exile Protocol</h1>
     <div class="controls desktop-only">
       <b>W A S D</b><span>Move</span>
       <b>Mouse</b><span>Look</span>
       <b>Shift</b><span>Sprint</span>
       <b>Space</b><span>Jump</span>
-      <b>R</b><span>Return to spawn</span>
+      <b>Left click</b><span>Fire</span>
+      <b>R</b><span>Reload</span>
+      <b>B</b><span>Switch fire mode</span>
+      <b>P</b><span>Return to spawn</span>
       <b>Esc</b><span>Release mouse</span>
     </div>
     <div class="controls touch-only">
       <b>Left thumb</b><span>Drag to walk</span>
       <b>Push to edge</b><span>Sprint</span>
       <b>Right thumb</b><span>Drag to look</span>
+      <b>FIRE</b><span>Shoot</span>
+      <b>RELOAD</b><span>Change magazine</span>
       <b>JUMP</b><span>Jump</span>
       <b>&#9974;</b><span>Fullscreen</span>
     </div>

@@ -35,6 +35,8 @@ export class TouchControls {
     this.magnitude = 0;  //  0 (still) ..  1 (full tilt)
     this.running = false;
     this.jumpHeld = false;
+    this.fireHeld = false;
+    this.reloadHeld = false;
 
     // --- Which finger is doing what ---
     this.stickId = null;   // the finger driving the thumbstick
@@ -70,9 +72,16 @@ export class TouchControls {
     this.stickThumb = make('tc-stick-thumb', this.root);
     this._showStick(false);
 
-    // Jump button.
+    // FIRE is the big one, sitting under the right thumb where it
+    // naturally rests. JUMP and RELOAD flank it.
+    this.fireBtn = make('tc-btn tc-fire', this.root, 'FIRE');
+    this.fireBtn.dataset.touchBtn = 'fire';
+
     this.jumpBtn = make('tc-btn tc-jump', this.root, 'JUMP');
     this.jumpBtn.dataset.touchBtn = 'jump';
+
+    this.reloadBtn = make('tc-btn tc-reload', this.root, 'RELOAD');
+    this.reloadBtn.dataset.touchBtn = 'reload';
 
     // Fullscreen toggle — tablets waste a lot of screen on browser
     // chrome, and the address bar can also intercept edge swipes.
@@ -114,7 +123,9 @@ export class TouchControls {
         const name = btn.dataset.touchBtn;
         this.buttonIds.set(t.identifier, name);
         btn.classList.add('tc-pressed');
-        if (name === 'jump') this.jumpHeld = true;
+        if (name === 'jump')   this.jumpHeld = true;
+        if (name === 'fire')   this.fireHeld = true;
+        if (name === 'reload') this.reloadHeld = true;
         if (name === 'fullscreen') this._toggleFullscreen();
         continue;
       }
@@ -171,6 +182,14 @@ export class TouchControls {
         if (name === 'jump') {
           this.jumpHeld = false;
           this.jumpBtn.classList.remove('tc-pressed');
+        }
+        if (name === 'fire') {
+          this.fireHeld = false;
+          this.fireBtn.classList.remove('tc-pressed');
+        }
+        if (name === 'reload') {
+          this.reloadHeld = false;
+          this.reloadBtn.classList.remove('tc-pressed');
         }
         if (name === 'fullscreen') this.fsBtn.classList.remove('tc-pressed');
       }
@@ -241,9 +260,13 @@ export class TouchControls {
     this.moveX = this.moveY = this.magnitude = 0;
     this.running = false;
     this.jumpHeld = false;
+    this.fireHeld = false;
+    this.reloadHeld = false;
     this.buttonIds.clear();
     this._showStick(false);
-    this.jumpBtn.classList.remove('tc-pressed');
+    for (const b of [this.jumpBtn, this.fireBtn, this.reloadBtn]) {
+      b.classList.remove('tc-pressed');
+    }
   }
 }
 

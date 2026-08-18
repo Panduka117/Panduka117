@@ -20,6 +20,8 @@ export class Input {
       right:   false,
       run:     false,
       jump:    false,
+      fire:    false,
+      reload:  false,
     };
 
     // How far the mouse/finger moved since the last frame. Reset every frame.
@@ -47,6 +49,7 @@ export class Input {
       KeyD: 'right',    ArrowRight: 'right',
       ShiftLeft: 'run', ShiftRight: 'run',
       Space: 'jump',
+      KeyR: 'reload',
     };
 
     this._bind();
@@ -83,6 +86,16 @@ export class Input {
       if (!this.pointerLocked) return;
       this.mouseDX += e.movementX || 0;
       this.mouseDY += e.movementY || 0;
+    });
+
+    // --- Trigger ---
+    // Only while the pointer is locked, so clicking the start overlay
+    // does not also fire a round.
+    document.addEventListener('mousedown', (e) => {
+      if (this.pointerLocked && e.button === 0) this.actions.fire = true;
+    });
+    document.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.actions.fire = false;
     });
   }
 
@@ -156,6 +169,16 @@ export class Input {
   // Should the player jump this frame?
   wantsJump() {
     return this.actions.jump || !!(this.touch && this.touch.jumpHeld);
+  }
+
+  // Is the trigger held?
+  wantsFire() {
+    return this.actions.fire || !!(this.touch && this.touch.fireHeld);
+  }
+
+  // Is a reload being asked for?
+  wantsReload() {
+    return this.actions.reload || !!(this.touch && this.touch.reloadHeld);
   }
 
   // Called once at the end of every frame: mouse movement is a

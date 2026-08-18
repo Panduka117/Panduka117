@@ -4,8 +4,16 @@ import { CollisionWorld } from './Collision.js';
 import { Player } from '../player/Player.js';
 import { Colony } from '../world/Colony.js';
 import { createSky } from '../world/Sky.js';
+import { createFiringRange } from '../world/Targets.js';
+import { Weapon } from '../weapon/Weapon.js';
+import { ViewModel } from '../weapon/ViewModel.js';
+import { Impacts } from '../weapon/Impacts.js';
+import { Audio } from '../audio/Audio.js';
 import { TouchControls, isTouchDevice } from './TouchControls.js';
-import { PLAYER, WORLD, QUALITY } from '../config.js';
+import { PLAYER, WORLD, QUALITY, WEAPON } from '../config.js';
+
+const WEAPON_DAMAGE = WEAPON.damage;
+const WEAPON_RELOAD_TIME = WEAPON.reloadTime;
 
 // =====================================================================
 //  Game - wires everything together and runs the main loop.
@@ -63,16 +71,69 @@ export class Game {
     this.colony = new Colony(this.scene, this.collision, this.quality);
     this.colony.build();
 
+    // The camera is added to the scene so the muzzle light, which is
+    // parented to it, illuminates the world when the weapon fires.
+    this.scene.add(this.camera);
+
+    // --- Weapon ---
+    this.audio = new Audio();
+    this.impacts = new Impacts(this.scene);
+    this.weapon = new Weapon(this.camera, this.collision, this.audio);
+    this.viewModel = new ViewModel(
+      this.camera, window.innerWidth / window.innerHeight
+    );
+
+    this.targets = createFiringRange(this.scene);
+    this.weapon.targets = this.targets;
+
+    this._wireWeapon();
+
     this.clock = new THREE.Clock();
+    this.targetsDestroyed = 0;
     this.running = false;
+    this._lookScratch = { x: 0, y: 0 };
 
     this._bindWindowEvents();
   }
 
+  // ------------------------------------------------------------------
+  //  Connect the weapon's logic to its sound and visual effects.
+  //  The Weapon itself knows nothing about either — it just announces
+  //  what happened and these callbacks react.
+  // ------------------------------------------------------------------
+  _wireWeapon() {
+    this.weapon.onShoot = () => {
+      this.audio.playShot();
+      this.viewModel.onShot();
+    };
+
+    this.weapon.onHit = (hit) => {
+      // Targets get damaged and flash teal; walls just spark.
+      if (hit.type === 'target' && hit.target) {
+        const destroyed = hit.target.takeDamage(WEAPON_DAMAGE);
+        this.impacts.spawn(hit.point, hit.normal, 0x9ff4ef);
+        if (destroyed) {
+          this.targetsDestroyed++;
+          this.audio.playTargetBreak();
+        } else {
+          this.audio.playImpact(hit.distance);
+        }
+      } else {
+        this.impacts.spawn(hit.point, hit.normal);
+        this.audio.playImpact(hit.distance);
+      }
+    };
+
+    this.weapon.onDryFire = () => this.audio.playDryFire();
+    this.weapon.onReloadStart = () => this.audio.playReloadSequence();
+  }
+
   _bindWindowEvents() {
     window.addEventListener('resize', () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
+      const aspect = window.innerWidth / window.innerHeight;
+      this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
+      if (this.viewModel) this.viewModel.setAspect(aspect);
       this.renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
@@ -100,10 +161,46 @@ export class Game {
     // enormous and they would teleport through walls on return.
     dt = Math.min(dt, 0.05);
 
+    // --- Weapon input ---
+    if (this.input.wantsFire()) this.weapon.pullTrigger();
+    else this.weapon.releaseTrigger();
+    if (this.input.wantsReload()) this.weapon.startReload();
+
+    this.weapon.update(dt);
+
+    // Hand the weapon's kick to the player, who applies it to the view.
+    this.player.recoilPitch = this.weapon.recoilPitch;
+    this.player.recoilYaw = this.weapon.recoilYaw;
+
     this.player.update(dt);
+
+    // The view model needs to know how the player is moving, so it can
+    // sway and bob convincingly.
+    const look = this.input.getLookDelta(this._lookScratch);
+    this.viewModel.update(dt, {
+      lookDeltaX: look.x,
+      lookDeltaY: look.y,
+      speed: Math.hypot(this.player.velocity.x, this.player.velocity.z),
+      grounded: this.player.grounded,
+      running: this.player.isRunning,
+      reloadProgress: this.weapon.reloading
+        ? 1 - (this.weapon.reloadTimer / WEAPON_RELOAD_TIME) : 0,
+    });
+
+    this.impacts.update(dt);
+    for (const t of this.targets) t.update(dt);
+
     this.input.endFrame();
 
+    // --- Draw the world, then the weapon on top of it ---
+    // Clearing only the DEPTH between the two passes means the weapon
+    // is drawn over whatever is behind it, so the barrel can never
+    // poke through a wall the player is standing against.
     this.renderer.render(this.scene, this.camera);
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderer.render(this.viewModel.scene, this.viewModel.camera);
+    this.renderer.autoClear = true;
 
     if (this._onFrame) this._onFrame(dt);
   };

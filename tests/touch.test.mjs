@@ -193,5 +193,45 @@ const blur = await page.evaluate(() => {
 });
 console.log(`9. window lost focus mid-walk -> stick released=${!blur.active}, speed ${blur.speed.toFixed(2)}  ${ok(!blur.active && blur.speed<0.2)}`);
 
+
+// --- 10. FIRE button shoots, RELOAD button reloads ---
+const gun = await page.evaluate(() => {
+  const w = game.weapon;
+  w.magazine = 15; w.reserve = 75; w.reloading = false;
+  w.cooldown = 0; w.triggerReleased = true; w.mode = 'SEMI';
+
+  const press = (sel) => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    T('touchstart', [{ id: 60, x, y }]);
+    return { x, y };
+  };
+
+  // FIRE
+  const f = press('.tc-fire');
+  const held = game.touch.fireHeld;
+  for (let i = 0; i < 8; i++) {
+    if (game.input.wantsFire()) w.pullTrigger(); else w.releaseTrigger();
+    w.update(1 / 60);
+  }
+  const afterHold = w.magazine;      // SEMI: holding must fire only once
+  T('touchend', [{ id: 60, x: f.x, y: f.y }]);
+
+  // RELOAD
+  const r = press('.tc-reload');
+  const reloadHeld = game.touch.reloadHeld;
+  if (game.input.wantsReload()) w.startReload();
+  const started = w.reloading;
+  w.update(2.0);
+  T('touchend', [{ id: 60, x: r.x, y: r.y }]);
+
+  return { held, afterHold, reloadHeld, started,
+           mag: w.magazine, res: w.reserve,
+           fireReleased: !game.touch.fireHeld };
+});
+console.log(`10. FIRE button held=${gun.held}, fired ${15 - gun.afterHold} round while held (SEMI)  ${ok(gun.held && 15 - gun.afterHold === 1)}`);
+console.log(`    RELOAD button held=${gun.reloadHeld}, reload started=${gun.started}, magazine back to ${gun.mag}/${gun.res}  ${ok(gun.reloadHeld && gun.started && gun.mag === 15 && gun.res === 74)}`);
+console.log(`    buttons released cleanly on lift  ${ok(gun.fireReleased)}`);
+
 console.log('ERRORS', errors.length ? errors : 'none');
 await browser.close();
