@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b1016" />
   <title>Exile Protocol — Stage 1 Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
   <style>
     :root {
       --hud-teal:  #4fd6d0;
@@ -17,11 +24,21 @@
       width: 100%; height: 100%;
       overflow: hidden;
       background: #0b1016;
-      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      /* Without these, dragging to look around scrolls the page,
+         bounces at the edges, and zooms on double-tap. */
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      /* Chakra Petch is a squared-off technical face — it reads as
+         military HUD signage rather than as a website. */
+      font-family: "Chakra Petch", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
       color: #dfeaf0;
     }
 
-    #game { display: block; width: 100%; height: 100%; }
+    #game { display: block; width: 100%; height: 100%; touch-action: none; }
 
     /* ---------------- Click-to-play overlay ---------------- */
     #overlay {
@@ -107,13 +124,98 @@
 
     #debug {
       position: fixed; left: 14px; bottom: 12px;
-      font-family: "SF Mono", Consolas, monospace;
+      font-family: "IBM Plex Mono", "SF Mono", Consolas, monospace;
+      font-variant-numeric: tabular-nums;
       font-size: 0.7rem; line-height: 1.55;
       color: var(--hud-dim);
       pointer-events: none; z-index: 5;
       text-shadow: 0 1px 3px rgba(0,0,0,0.9);
     }
     #debug .k { color: var(--hud-teal); }
+
+
+    /* ================= Touch controls ================= */
+    .tc-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+
+    /* The thumbstick is drawn wherever the thumb lands, so it is
+       positioned from the top-left corner and moved with transforms. */
+    .tc-stick-base, .tc-stick-thumb {
+      position: fixed; top: 0; left: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .tc-stick-base {
+      width: 124px; height: 124px;
+      border: 2px solid rgba(79, 214, 208, 0.35);
+      background: rgba(12, 26, 32, 0.28);
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    /* Pushed to the edge = sprinting. The ring turns amber so you can
+       feel the difference without looking down at your thumb. */
+    .tc-stick-base.tc-running {
+      border-color: rgba(255, 163, 60, 0.85);
+      background: rgba(60, 34, 10, 0.34);
+    }
+    .tc-stick-thumb {
+      width: 58px; height: 58px;
+      background: rgba(79, 214, 208, 0.30);
+      border: 2px solid rgba(150, 240, 235, 0.75);
+      box-shadow: 0 0 18px rgba(79, 214, 208, 0.35);
+    }
+
+    .tc-btn {
+      position: fixed;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: auto;
+      border-radius: 50%;
+      border: 2px solid rgba(79, 214, 208, 0.5);
+      background: rgba(12, 26, 32, 0.42);
+      color: #cfeef0;
+      font-size: 0.72rem; font-weight: 600;
+      letter-spacing: 0.1em;
+      backdrop-filter: blur(2px);
+      transition: transform 0.08s ease, background 0.08s ease;
+    }
+    .tc-btn.tc-pressed {
+      background: rgba(79, 214, 208, 0.42);
+      transform: scale(0.92);
+    }
+
+    /* Bottom-right, clear of the screen edge and any rounded corners. */
+    .tc-jump {
+      width: 92px; height: 92px;
+      right: calc(28px + env(safe-area-inset-right));
+      bottom: calc(34px + env(safe-area-inset-bottom));
+    }
+    .tc-fs {
+      width: 46px; height: 46px;
+      font-size: 1.1rem; letter-spacing: 0;
+      right: calc(16px + env(safe-area-inset-right));
+      top: calc(16px + env(safe-area-inset-top));
+    }
+
+    /* Short landscape screens: pull the jump button in a little so it
+       does not overlap the bottom edge on a phone. */
+    @media (max-height: 480px) {
+      .tc-jump { width: 76px; height: 76px; bottom: 18px; right: 18px; }
+    }
+
+    /* ---- Which control list does the overlay show? ----
+       The page starts in desktop mode; main.js adds `is-touch` to the
+       body once it knows the device has a touchscreen. */
+    .touch-only { display: none; }
+    body.is-touch .desktop-only { display: none; }
+    body.is-touch .controls.touch-only { display: grid; }
+    body.is-touch .prompt.touch-only { display: block; }
+
+    /* On a tablet the debug readout sits above the thumbstick area,
+       so move it out of the way. */
+    body.is-touch #debug {
+      left: calc(14px + env(safe-area-inset-left));
+      top: calc(14px + env(safe-area-inset-top));
+      bottom: auto;
+    }
 
     .hud-hidden { display: none !important; }
   </style>
@@ -133,7 +235,7 @@
   <div id="overlay">
     <div class="sub">Colonial Defence Force &mdash; Vertical Slice 0.1</div>
     <h1>Exile Protocol</h1>
-    <div class="controls">
+    <div class="controls desktop-only">
       <b>W A S D</b><span>Move</span>
       <b>Mouse</b><span>Look</span>
       <b>Shift</b><span>Sprint</span>
@@ -141,7 +243,15 @@
       <b>R</b><span>Return to spawn</span>
       <b>Esc</b><span>Release mouse</span>
     </div>
-    <div class="prompt">Click to deploy</div>
+    <div class="controls touch-only">
+      <b>Left thumb</b><span>Drag to walk</span>
+      <b>Push to edge</b><span>Sprint</span>
+      <b>Right thumb</b><span>Drag to look</span>
+      <b>JUMP</b><span>Jump</span>
+      <b>&#9974;</b><span>Fullscreen</span>
+    </div>
+    <div class="prompt desktop-only">Click to deploy</div>
+    <div class="prompt touch-only">Tap to deploy</div>
   </div>
 
   <script type="module" src="/src/main.js"></script>

@@ -23,9 +23,10 @@ import { MAT } from './Materials.js';
 // =====================================================================
 
 export class Colony {
-  constructor(scene, collisionWorld) {
+  constructor(scene, collisionWorld, quality) {
     this.scene = scene;
     this.collision = collisionWorld;
+    this.quality = quality || { shadowMapSize: 2048, shadows: true };
 
     // Every solid box is merged into as few draw calls as possible by
     // reusing geometry; this keeps the frame rate high on laptops.
@@ -85,8 +86,9 @@ export class Colony {
     // shadows and read as strong silhouettes.
     const sun = new THREE.DirectionalLight(WORLD.sunColor, WORLD.sunIntensity);
     sun.position.set(WORLD.sunPosition.x, WORLD.sunPosition.y, WORLD.sunPosition.z);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.castShadow = this.quality.shadows;
+    const sm = this.quality.shadowMapSize;
+    sun.shadow.mapSize.set(sm, sm);
 
     // The shadow camera is the box within which shadows are calculated.
     // It must cover the playable area or shadows will pop in and out.

@@ -45,6 +45,8 @@ export class Player {
     this._right   = new THREE.Vector3();
     this._wish    = new THREE.Vector3();
     this._motion  = new THREE.Vector3();
+    this._move    = { x: 0, y: 0 }; // analog input from keyboard or thumbstick
+    this._look    = { x: 0, y: 0 }; // look delta in radians
   }
 
   // The speed an upward jump needs to start at, to reach jumpHeight.
@@ -63,12 +65,13 @@ export class Player {
   //  Mouse look
   // ------------------------------------------------------------------
   _updateLook() {
-    const sens = PLAYER.mouseSensitivity;
+    // Already in radians, and already combines mouse + touch.
+    const look = this.input.getLookDelta(this._look);
 
-    // Moving the mouse right should turn us right, which is a NEGATIVE
-    // rotation around the up axis in Three.js's coordinate system.
-    this.yaw   -= this.input.mouseDX * sens;
-    this.pitch -= this.input.mouseDY * sens;
+    // Moving right should turn us right, which is a NEGATIVE rotation
+    // around the up axis in Three.js's coordinate system.
+    this.yaw   -= look.x;
+    this.pitch -= look.y;
 
     // Stop the player from somersaulting their own neck.
     this.pitch = Math.max(-PLAYER.maxPitch, Math.min(PLAYER.maxPitch, this.pitch));
@@ -78,40 +81,52 @@ export class Player {
   //  Walking, running, jumping
   // ------------------------------------------------------------------
   _updateMovement(dt) {
-    const a = this.input.actions;
-
     // --- Work out which way "forward" is, based on where we're looking.
     // We deliberately ignore pitch here: looking at the sky should not
     // make you walk into the air.
     this._forward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     this._right.set( Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
-    // --- Combine the held keys into a single desired direction.
-    this._wish.set(0, 0, 0);
-    if (a.forward) this._wish.add(this._forward);
-    if (a.back)    this._wish.sub(this._forward);
-    if (a.right)   this._wish.add(this._right);
-    if (a.left)    this._wish.sub(this._right);
+    // --- Ask Input which way we want to go.
+    // This is a pair of numbers between -1 and 1, so it works
+    // identically for WASD and for an analog thumbstick.
+    const move = this.input.getMoveVector(this._move);
 
-    // Normalising stops diagonal movement being ~1.4x faster.
-    if (this._wish.lengthSq() > 0) this._wish.normalize();
+    this._wish.set(0, 0, 0);
+    this._wish.addScaledVector(this._forward, move.y);
+    this._wish.addScaledVector(this._right,   move.x);
+
+    // How hard is the stick being pushed? 0 = still, 1 = full tilt.
+    // On a keyboard this is always 0 or 1.
+    const throttle = Math.min(Math.hypot(move.x, move.y), 1);
 
     // Running only counts if you are actually trying to move.
-    this.isRunning = a.run && this._wish.lengthSq() > 0;
-    const targetSpeed = this.isRunning ? PLAYER.runSpeed : PLAYER.walkSpeed;
+    this.isRunning = this.input.isRunning() && throttle > 0;
+    const maxSpeed = this.isRunning ? PLAYER.runSpeed : PLAYER.walkSpeed;
+
+    // A half-pushed thumbstick should walk at half speed.
+    const targetSpeed = maxSpeed * throttle;
 
     // --- Accelerate towards the desired velocity.
     const control = this.grounded ? 1.0 : PLAYER.airControl;
     const accel = PLAYER.groundAccel * control * dt;
 
+    // The direction we want to travel, scaled to the target speed.
+    const dirLen = this._wish.length();
+    if (dirLen > 0) this._wish.multiplyScalar(1 / dirLen);
+
     const desiredX = this._wish.x * targetSpeed;
     const desiredZ = this._wish.z * targetSpeed;
 
-    this.velocity.x += (desiredX - this.velocity.x) * Math.min(accel / targetSpeed, 1);
-    this.velocity.z += (desiredZ - this.velocity.z) * Math.min(accel / targetSpeed, 1);
+    // Blend towards the desired velocity. We divide by maxSpeed (not
+    // targetSpeed) so that a gently-pushed stick does not accelerate
+    // sluggishly — the response time stays the same at any throttle.
+    const blend = Math.min(accel / maxSpeed, 1);
+    this.velocity.x += (desiredX - this.velocity.x) * blend;
+    this.velocity.z += (desiredZ - this.velocity.z) * blend;
 
     // --- Friction: when not pressing anything on the ground, slow down.
-    if (this.grounded && this._wish.lengthSq() === 0) {
+    if (this.grounded && throttle === 0) {
       const drop = PLAYER.groundFriction * dt;
       const factor = Math.max(0, 1 - drop);
       this.velocity.x *= factor;
@@ -125,7 +140,7 @@ export class Player {
     // "Coyote time" lets you still jump for a split second after walking
     // off an edge. It feels fairer and is used by most modern games.
     const canJump = this.grounded || this.timeSinceGrounded < PLAYER.coyoteTime;
-    if (a.jump && canJump) {
+    if (this.input.wantsJump() && canJump) {
       this.velocity.y = this._jumpVelocity;
       this.grounded = false;
       this.timeSinceGrounded = PLAYER.coyoteTime; // stops double-jumping

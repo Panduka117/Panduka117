@@ -25,7 +25,7 @@ to start playing.
 
 To stop the game, press `Ctrl + C` in the terminal.
 
-### Controls
+### Controls — keyboard and mouse
 
 | Key | Action |
 |---|---|
@@ -36,6 +36,37 @@ To stop the game, press `Ctrl + C` in the terminal.
 | `R` | Teleport back to the spawn point |
 | `Esc` | Release the mouse |
 
+### Controls — tablet and phone
+
+Touch controls appear automatically on any device with a touchscreen.
+Hold the device in **landscape**.
+
+| Gesture | Action |
+|---|---|
+| Drag on the **left** half | Walk. A thumbstick appears wherever your thumb lands. |
+| Push the stick **to the edge** | Sprint. The ring turns amber. |
+| Drag on the **right** half | Look around |
+| **JUMP** button | Jump |
+| **⛶** button (top right) | Fullscreen |
+
+Both thumbs work at the same time, so you can walk and look at once.
+The stick is analog — a half push walks at half speed.
+
+---
+
+## Playing on a tablet
+
+Run `npm run build:standalone` and you get **one file**:
+
+```
+standalone/exile-protocol.html
+```
+
+That single file is the entire game — 3D engine, level, and fonts all
+embedded. There is nothing else to copy and no internet connection needed.
+Email it to yourself, put it in a cloud drive, or drop it on a USB stick,
+then open it on the tablet and tap **TAP TO DEPLOY**.
+
 ---
 
 ## Project structure
@@ -45,9 +76,11 @@ index.html            The web page: overlay, crosshair, debug readout
 src/
   main.js             Entry point. Starts the game, wires up the UI.
   config.js           >> ALL TUNING VALUES LIVE HERE <<
+  fonts.inline.css    Typefaces embedded as text (generated)
   core/
     Game.js           Sets up the renderer and runs the main loop
-    Input.js          Keyboard and mouse handling
+    Input.js          Keyboard, mouse and analog movement
+    TouchControls.js  Thumbstick, drag-to-look and buttons
     Collision.js      Stops the player walking through walls
   player/
     Player.js         The first-person controller
@@ -55,9 +88,24 @@ src/
     Colony.js         Builds the level
     Materials.js      The colour palette
     Sky.js            Gradient sky and fog
+tools/
+  build-standalone.mjs  Packs the game into one .html file
+  build-artifact.mjs    Body-only build for hosting
+  fetch-fonts.mjs       Embeds the fonts so it works offline
 tests/
   physics.test.mjs    Automated checks for movement and collision
+  touch.test.mjs      Automated checks for the tablet controls
 ```
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Play the game while developing |
+| `npm run build:standalone` | Build the single-file tablet version |
+| `npm run fonts` | Re-download and embed the typefaces (needs internet) |
+| `npm test` | Run the movement and collision checks |
+| `npm run test:touch` | Run the tablet control checks |
 
 ### Want to change how the game feels?
 
@@ -70,6 +118,8 @@ Some things worth trying:
 - `jumpHeight` — how high you jump (in metres)
 - `mouseSensitivity` — raise it if looking around feels sluggish
 - `sunPosition` — move the sun and watch every shadow in the colony swing round
+- `touchLookSensitivity` — how fast dragging turns the view on a tablet
+- `touchRunThreshold` — how far the thumbstick must go before you sprint
 
 ---
 
@@ -91,6 +141,7 @@ You should see a list of `PASS` results.
 ## Roadmap
 
 - [x] **Stage 1a** — Player controller + colony environment
+- [x] **Stage 1a.1** — Touch controls and a single-file tablet build
 - [ ] **Stage 1b** — Weapon: firing, ammo, reload, muzzle flash
 - [ ] **Stage 1c** — The creature: model, health, damage reactions
 - [ ] **Stage 1d** — Creature AI: wander, detect, chase, attack

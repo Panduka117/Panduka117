@@ -33,6 +33,15 @@ export const PLAYER = {
 
   // --- Mouse look ---
   mouseSensitivity: 0.0022,
+
+  // --- Touch look (tablets/phones) ---
+  // Measured in radians per pixel dragged. Touch needs a much higher
+  // value than a mouse because a finger travels far fewer pixels.
+  touchLookSensitivity: 0.0042,
+
+  // How far the thumbstick must be pushed before the player sprints.
+  // 0.75 means "past three quarters of the way to the edge".
+  touchRunThreshold: 0.75,
   maxPitch:      Math.PI / 2 - 0.02, // stops you looking past straight up/down
 
   // --- Camera feel ---
@@ -75,4 +84,26 @@ export const WORLD = {
 
   // Overall brightness of the final image.
   exposure:      1.15,
+};
+
+// =====================================================================
+//  QUALITY - automatically reduced on phones and tablets.
+// ---------------------------------------------------------------------
+//  Mobile GPUs are far weaker than desktop ones, and tablet screens have
+//  very high pixel densities. Rendering at full native resolution with
+//  desktop-quality shadows would drop a tablet to single-figure frame
+//  rates, so we scale both down when a touch device is detected.
+// =====================================================================
+
+export const QUALITY = {
+  desktop: {
+    maxPixelRatio: 2.0,
+    shadowMapSize: 2048,
+    shadows: true,
+  },
+  mobile: {
+    maxPixelRatio: 1.3,
+    shadowMapSize: 1024,
+    shadows: true,
+  },
 };

@@ -4,7 +4,8 @@ import { CollisionWorld } from './Collision.js';
 import { Player } from '../player/Player.js';
 import { Colony } from '../world/Colony.js';
 import { createSky } from '../world/Sky.js';
-import { PLAYER, WORLD } from '../config.js';
+import { TouchControls, isTouchDevice } from './TouchControls.js';
+import { PLAYER, WORLD, QUALITY } from '../config.js';
 
 // =====================================================================
 //  Game - wires everything together and runs the main loop.
@@ -19,6 +20,11 @@ export class Game {
   constructor(canvas) {
     this.canvas = canvas;
 
+    // Phones and tablets get reduced settings so the frame rate stays
+    // playable. See QUALITY in config.js.
+    this.isTouch = isTouchDevice();
+    this.quality = this.isTouch ? QUALITY.mobile : QUALITY.desktop;
+
     // --- Renderer: the thing that actually draws pixels ---
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -28,8 +34,10 @@ export class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     // Cap the pixel ratio: on a 4K or Retina screen, rendering at full
     // native resolution can quarter the frame rate for little visual gain.
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, this.quality.maxPixelRatio)
+    );
+    this.renderer.shadowMap.enabled = this.quality.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = WORLD.exposure;
@@ -47,10 +55,12 @@ export class Game {
     // --- Systems ---
     this.input = new Input(canvas);
     this.collision = new CollisionWorld();
+    this.touch = new TouchControls(this.input, document.body);
+    this.touch.setVisible(false); // shown once the player starts
     this.player = new Player(this.camera, this.input, this.collision);
 
     createSky(this.scene);
-    this.colony = new Colony(this.scene, this.collision);
+    this.colony = new Colony(this.scene, this.collision, this.quality);
     this.colony.build();
 
     this.clock = new THREE.Clock();
