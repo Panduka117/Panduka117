@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exile Protocol — Stage 1 Prototype</title>
+  <style>
+    :root {
+      --hud-teal:  #4fd6d0;
+      --hud-amber: #ffa33c;
+      --hud-dim:   rgba(190, 220, 225, 0.55);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #0b1016;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      color: #dfeaf0;
+    }
+
+    #game { display: block; width: 100%; height: 100%; }
+
+    /* ---------------- Click-to-play overlay ---------------- */
+    #overlay {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1.6rem;
+      background: radial-gradient(ellipse at 50% 45%,
+                  rgba(20, 34, 44, 0.82), rgba(6, 10, 14, 0.96));
+      backdrop-filter: blur(3px);
+      cursor: pointer;
+      z-index: 10;
+      text-align: center;
+      padding: 2rem;
+    }
+    #overlay.hidden { display: none; }
+
+    #overlay h1 {
+      font-size: clamp(1.8rem, 5vw, 3.1rem);
+      font-weight: 300;
+      letter-spacing: 0.42em;
+      text-transform: uppercase;
+      color: #eaf6f8;
+      text-shadow: 0 0 26px rgba(79, 214, 208, 0.45);
+      margin-right: -0.42em; /* balances the letter-spacing on the last char */
+    }
+
+    #overlay .sub {
+      font-size: 0.72rem;
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      color: var(--hud-teal);
+      opacity: 0.85;
+    }
+
+    #overlay .prompt {
+      margin-top: 0.5rem;
+      padding: 0.75rem 2.1rem;
+      border: 1px solid rgba(79, 214, 208, 0.5);
+      background: rgba(79, 214, 208, 0.07);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      font-size: 0.82rem;
+      color: #eaf6f8;
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse { 50% { border-color: rgba(79,214,208,0.95);
+                            background: rgba(79,214,208,0.14); } }
+
+    .controls {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 0.45rem 1.5rem;
+      font-size: 0.78rem;
+      color: var(--hud-dim);
+      margin-top: 0.6rem;
+    }
+    .controls b {
+      color: var(--hud-amber);
+      font-weight: 600;
+      text-align: right;
+      letter-spacing: 0.08em;
+    }
+
+    /* ---------------- Minimal in-game readout ---------------- */
+    /* The real HUD (health, ammo, objective) comes in a later stage.
+       For now this is just a testing aid.                         */
+    #crosshair {
+      position: fixed; left: 50%; top: 50%;
+      width: 18px; height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 5;
+      opacity: 0.75;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ''; position: absolute; background: var(--hud-teal);
+      box-shadow: 0 0 4px rgba(79, 214, 208, 0.8);
+    }
+    #crosshair::before { left: 50%; top: 0; width: 1px; height: 100%;
+                         transform: translateX(-50%); }
+    #crosshair::after  { top: 50%; left: 0; height: 1px; width: 100%;
+                         transform: translateY(-50%); }
+
+    #debug {
+      position: fixed; left: 14px; bottom: 12px;
+      font-family: "SF Mono", Consolas, monospace;
+      font-size: 0.7rem; line-height: 1.55;
+      color: var(--hud-dim);
+      pointer-events: none; z-index: 5;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    }
+    #debug .k { color: var(--hud-teal); }
+
+    .hud-hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="crosshair" class="hud-hidden"></div>
+
+  <div id="debug" class="hud-hidden">
+    <div><span class="k">FPS</span> <span id="dbg-fps">--</span></div>
+    <div><span class="k">POS</span> <span id="dbg-pos">--</span></div>
+    <div><span class="k">SPD</span> <span id="dbg-spd">--</span></div>
+    <div><span class="k">GND</span> <span id="dbg-gnd">--</span></div>
+  </div>
+
+  <div id="overlay">
+    <div class="sub">Colonial Defence Force &mdash; Vertical Slice 0.1</div>
+    <h1>Exile Protocol</h1>
+    <div class="controls">
+      <b>W A S D</b><span>Move</span>
+      <b>Mouse</b><span>Look</span>
+      <b>Shift</b><span>Sprint</span>
+      <b>Space</b><span>Jump</span>
+      <b>R</b><span>Return to spawn</span>
+      <b>Esc</b><span>Release mouse</span>
+    </div>
+    <div class="prompt">Click to deploy</div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
