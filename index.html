@@ -123,7 +123,8 @@
                          transform: translateY(-50%); }
 
     #debug {
-      position: fixed; left: 14px; bottom: 12px;
+      /* Sits above the health bar, which owns the bottom-left corner. */
+      position: fixed; left: 20px; bottom: 96px;
       font-family: "IBM Plex Mono", "SF Mono", Consolas, monospace;
       font-variant-numeric: tabular-nums;
       font-size: 0.7rem; line-height: 1.55;
@@ -280,6 +281,108 @@
        so the spread is something you can see rather than guess at. */
     #crosshair { transition: width 0.08s linear, height 0.08s linear; }
 
+
+    /* ================= Player health ================= */
+    #health {
+      position: fixed;
+      left: calc(20px + env(safe-area-inset-left));
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      z-index: 5; pointer-events: none;
+      width: min(230px, 30vw);
+    }
+    body.is-touch #health { bottom: calc(30px + env(safe-area-inset-bottom)); }
+
+    #health .label {
+      font-size: 0.6rem; letter-spacing: 0.24em; text-transform: uppercase;
+      color: var(--hud-teal); opacity: 0.8; margin-bottom: 0.32rem;
+    }
+    #health .track {
+      height: 9px;
+      background: rgba(8, 18, 24, 0.72);
+      border: 1px solid rgba(79, 214, 208, 0.34);
+      position: relative; overflow: hidden;
+    }
+    #health .fill {
+      position: absolute; inset: 0; transform-origin: left center;
+      background: linear-gradient(90deg, #4fd6d0, #7ff0e6);
+      transition: transform 0.18s ease-out, background 0.3s ease;
+    }
+    #health.hurt  .fill { background: linear-gradient(90deg, #ffa33c, #ffca7a); }
+    #health.critical .fill { background: linear-gradient(90deg, #ff4a3d, #ff8a72);
+                             animation: blink 0.7s steps(2) infinite; }
+    #health .value {
+      font-size: 1.5rem; font-weight: 600; line-height: 1;
+      margin-top: 0.3rem; color: #eaf6f8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ================= Creature health ================= */
+    /* Appears only once Gargantuan knows you are there. */
+    #boss {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      top: calc(26px + env(safe-area-inset-top));
+      z-index: 5; pointer-events: none;
+      width: min(520px, 74vw); text-align: center;
+      opacity: 0; transition: opacity 0.5s ease;
+    }
+    #boss.engaged { opacity: 1; }
+    #boss .name {
+      font-size: 0.82rem; font-weight: 600;
+      letter-spacing: 0.34em; text-transform: uppercase;
+      color: #eaf6f8; text-shadow: 0 0 18px rgba(99, 210, 255, 0.55);
+    }
+    #boss .class {
+      font-size: 0.56rem; letter-spacing: 0.28em; text-transform: uppercase;
+      color: #63d2ff; opacity: 0.85; margin-top: 0.18rem;
+    }
+    #boss .track {
+      margin-top: 0.5rem; height: 7px;
+      background: rgba(6, 14, 20, 0.8);
+      border: 1px solid rgba(99, 210, 255, 0.4);
+      position: relative; overflow: hidden;
+    }
+    #boss .fill {
+      position: absolute; inset: 0; transform-origin: left center;
+      background: linear-gradient(90deg, #2f7fa8, #63d2ff);
+      transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    /* Segment ticks, so chunks of damage are readable at a glance. */
+    #boss .track::after {
+      content: ''; position: absolute; inset: 0;
+      background: repeating-linear-gradient(90deg,
+        transparent 0 24px, rgba(6, 14, 20, 0.85) 24px 26px);
+    }
+    #boss.dead .name { color: #7a8b93; text-shadow: none; }
+    #boss.dead .fill { background: #46525a; }
+
+    /* ================= Damage vignette ================= */
+    #vignette {
+      position: fixed; inset: 0; z-index: 4; pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(ellipse at center,
+                  rgba(255,0,0,0) 42%, rgba(150,10,6,0.82) 100%);
+    }
+
+    /* ================= Death screen ================= */
+    #dead-screen {
+      position: fixed; inset: 0; z-index: 8;
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 1.1rem;
+      background: rgba(28, 6, 4, 0.66);
+      backdrop-filter: blur(2px);
+      pointer-events: none;
+    }
+    #dead-screen.show { display: flex; }
+    #dead-screen h2 {
+      font-size: clamp(1.6rem, 5vw, 2.6rem); font-weight: 300;
+      letter-spacing: 0.4em; text-transform: uppercase;
+      color: #ffd9d2; margin-right: -0.4em;
+    }
+    #dead-screen p {
+      font-size: 0.72rem; letter-spacing: 0.24em; text-transform: uppercase;
+      color: rgba(255, 200, 190, 0.75);
+    }
+
     .hud-hidden { display: none !important; }
   </style>
 </head>
@@ -287,6 +390,25 @@
   <canvas id="game"></canvas>
 
   <div id="crosshair" class="hud-hidden"></div>
+
+  <div id="vignette"></div>
+
+  <div id="boss">
+    <div class="name">Gargantuan</div>
+    <div class="class">Titan Class &middot; Threat Level Extreme</div>
+    <div class="track"><div class="fill" id="boss-fill"></div></div>
+  </div>
+
+  <div id="health" class="hud-hidden">
+    <div class="label">Vitals</div>
+    <div class="track"><div class="fill" id="health-fill"></div></div>
+    <div class="value" id="health-value">100</div>
+  </div>
+
+  <div id="dead-screen">
+    <h2>You Are Down</h2>
+    <p id="dead-hint">Respawning&hellip;</p>
+  </div>
 
   <div id="ammo" class="hud-hidden">
     <div><span class="rounds" id="ammo-mag">15</span><span class="reserve" id="ammo-reserve">/ 75</span></div>

@@ -89,6 +89,9 @@ src/
     Collision.js      Stops the player walking through walls
   player/
     Player.js         The first-person controller
+  creature/
+    Creature.js       Gargantuan's state machine, health and hit zones
+    Gargantuan.js     Its body and animation
   weapon/
     Weapon.js         Ammo, fire modes, reloading, hit detection
     ViewModel.js      The rifle you see, and its muzzle flash
@@ -108,6 +111,7 @@ tests/
   physics.test.mjs    Automated checks for movement and collision
   touch.test.mjs      Automated checks for the tablet controls
   weapon.test.mjs     Automated checks for the FALTO-1
+  creature.test.mjs   Automated checks for Gargantuan
 ```
 
 ### Commands
@@ -120,6 +124,7 @@ tests/
 | `npm test` | Run the movement and collision checks |
 | `npm run test:touch` | Run the tablet control checks |
 | `npm run test:weapon` | Run the weapon checks |
+| `npm run test:creature` | Run the creature checks |
 
 ### Want to change how the game feels?
 
@@ -136,6 +141,8 @@ Some things worth trying:
 - `touchRunThreshold` — how far the thumbstick must go before you sprint
 - `magazineSize` / `reserveAmmo` — how much ammunition you carry
 - `damage`, `fireRate`, `reloadTime` — how the rifle performs
+- `CREATURE.height` — set it to `15` for the full Titan from the design sheet
+- `CREATURE.armour` — how much damage each part of the creature soaks up
 
 ---
 
@@ -159,8 +166,7 @@ You should see a list of `PASS` results.
 - [x] **Stage 1a** — Player controller + colony environment
 - [x] **Stage 1a.1** — Touch controls and a single-file tablet build
 - [x] **Stage 1b** — FALTO-1 rifle: firing, ammo, reload, muzzle flash
-- [ ] **Stage 1c** — The creature: model, health, damage reactions
-- [ ] **Stage 1d** — Creature AI: wander, detect, chase, attack
+- [x] **Stage 1c/1d** — Gargantuan: model, armour, AI, attacks, death
 - [ ] **Stage 1e** — Civilian NPCs
 - [ ] **Stage 1f** — Mission system + HUD
 
@@ -198,6 +204,31 @@ filtered noise and oscillators. The rifle report is four layers stacked —
 a supersonic crack, the main blast, a low thump, and the tail slapping
 back off the buildings — with the pitch varied per shot so automatic fire
 does not sound like one clip stuttering.
+
+**Gargantuan.** An armoured Titan Class kaiju with 100 health. Rather than
+inflating that number to make it durable, incoming damage is scaled by *where*
+the round lands, which is what the design sheet's layered stone plates imply:
+
+| Zone | Multiplier | Damage/shot | Shots to kill |
+|---|---|---|---|
+| Head | 1.6x | 56 | 2 |
+| Glowing gaps between the dorsal plates | 2.0x | 70 | 2 |
+| Limbs and tail | 1.0x | 35 | 3 |
+| Chest and back plates | 0.4x | 14 | 8 |
+
+The gaps are lit deliberately, so the weak point can be found by looking rather
+than by guessing, and plate hits *ring* while gap hits *thud* — you can hear
+whether a shot was well placed.
+
+It is built at 5 m for this first encounter. `CREATURE.height` scales the model,
+its reach, its stride, its footstep weight and its hit boxes together, so setting
+it to `15` gives the full Titan from the sheet with nothing else to change.
+
+**The creature's states.** `IDLE -> WANDER -> ALERT -> CHASE -> ATTACK`, plus
+`DEAD`. `ALERT` is a roar and a pause before it charges, which is what gives you
+a beat to react. `ATTACK` is split into windup, strike and recovery, and damage
+lands only on the strike frame and only if you are still in reach — so a swing
+can be backed away from rather than being unavoidable chip damage.
 
 **Art direction.** Early-2000s sci-fi: a limited palette, flat untextured
 surfaces, a low sun for long shadows and strong silhouettes, heavy distance

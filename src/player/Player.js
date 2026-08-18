@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLAYER } from '../config.js';
+import { PLAYER, HEALTH } from '../config.js';
 
 // =====================================================================
 //  Player - the first-person controller.
@@ -34,6 +34,14 @@ export class Player {
     this.yaw = PLAYER.spawnYaw;
     this.pitch = 0;
 
+    // --- Health ---
+    this.maxHealth = HEALTH.max;
+    this.health = HEALTH.max;
+    this.timeSinceHit = 999;   // long enough that regen is available at spawn
+    this.invulnTimer = 0;
+    this.onDamaged = null;     // set by Game, for the sound and screen flash
+    this.onDied = null;
+
     this.grounded = false;
     this.timeSinceGrounded = 0; // used for "coyote time"
     this.bobTimer = 0;
@@ -65,7 +73,46 @@ export class Player {
     return Math.sqrt(2 * PLAYER.gravity * PLAYER.jumpHeight);
   }
 
+  // ------------------------------------------------------------------
+  //  Damage
+  // ------------------------------------------------------------------
+  //  The invulnerability window matters: without it, standing inside
+  //  the creature would apply damage on consecutive frames and kill
+  //  the player instantly with no chance to react.
+  // ------------------------------------------------------------------
+  takeDamage(amount) {
+    if (this.invulnTimer > 0 || this.health <= 0) return false;
+
+    this.health = Math.max(0, this.health - amount);
+    this.invulnTimer = HEALTH.invulnerable;
+    this.timeSinceHit = 0;
+
+    if (this.onDamaged) this.onDamaged(amount);
+    if (this.health <= 0 && this.onDied) this.onDied();
+    return true;
+  }
+
+  get isDead() { return this.health <= 0; }
+
+  _updateHealth(dt) {
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    this.timeSinceHit += dt;
+
+    // Heal back up, but only after a quiet spell out of combat.
+    if (this.health > 0 && this.health < this.maxHealth
+        && this.timeSinceHit >= HEALTH.regenDelay) {
+      this.health = Math.min(this.maxHealth, this.health + HEALTH.regenRate * dt);
+    }
+  }
+
+  reviveAtSpawn() {
+    this.health = this.maxHealth;
+    this.invulnTimer = 0;
+    this.timeSinceHit = 999;
+  }
+
   update(dt) {
+    this._updateHealth(dt);
     this._updateLook();
     this._updateMovement(dt);
     this._updateCamera(dt);
@@ -152,7 +199,15 @@ export class Player {
     const canJump = this.grounded || this.timeSinceGrounded < PLAYER.coyoteTime;
     if (this.input.wantsJump() && canJump) {
       this.velocity.y = this._jumpVelocity;
-      this.grounded = false;
+      // --- Health ---
+    this.maxHealth = HEALTH.max;
+    this.health = HEALTH.max;
+    this.timeSinceHit = 999;   // long enough that regen is available at spawn
+    this.invulnTimer = 0;
+    this.onDamaged = null;     // set by Game, for the sound and screen flash
+    this.onDied = null;
+
+    this.grounded = false;
       this.timeSinceGrounded = PLAYER.coyoteTime; // stops double-jumping
     }
 
@@ -167,7 +222,15 @@ export class Player {
       this.timeSinceGrounded = 0;
       if (this.velocity.y < 0) this.velocity.y = 0;
     } else {
-      this.grounded = false;
+      // --- Health ---
+    this.maxHealth = HEALTH.max;
+    this.health = HEALTH.max;
+    this.timeSinceHit = 999;   // long enough that regen is available at spawn
+    this.invulnTimer = 0;
+    this.onDamaged = null;     // set by Game, for the sound and screen flash
+    this.onDied = null;
+
+    this.grounded = false;
       this.timeSinceGrounded += dt;
     }
 

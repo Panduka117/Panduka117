@@ -10,6 +10,10 @@ const overlay  = document.getElementById('overlay');
 const crosshair = document.getElementById('crosshair');
 const debugBox = document.getElementById('debug');
 const ammoBox  = document.getElementById('ammo');
+const healthBox = document.getElementById('health');
+const bossBox  = document.getElementById('boss');
+const vignette = document.getElementById('vignette');
+const deadScreen = document.getElementById('dead-screen');
 
 const game = new Game(canvas);
 game.start();
@@ -28,6 +32,7 @@ function showHUD(visible) {
   crosshair.classList.toggle('hud-hidden', !visible);
   debugBox.classList.toggle('hud-hidden', !visible);
   ammoBox.classList.toggle('hud-hidden', !visible);
+  healthBox.classList.toggle('hud-hidden', !visible);
   game.touch.setVisible(visible && game.isTouch);
 }
 
@@ -83,6 +88,10 @@ const el = {
   mode: document.getElementById('ammo-mode'),
   reloads: document.getElementById('ammo-reloads'),
   status: document.getElementById('ammo-status'),
+  healthFill: document.getElementById('health-fill'),
+  healthValue: document.getElementById('health-value'),
+  bossFill: document.getElementById('boss-fill'),
+  deadHint: document.getElementById('dead-hint'),
 };
 
 let fpsAccum = 0, fpsFrames = 0, fpsDisplay = 0, uiTimer = 0;
@@ -97,6 +106,10 @@ game.onFrame((dt) => {
     fpsDisplay = Math.round(fpsFrames / fpsAccum);
     fpsAccum = 0; fpsFrames = 0;
   }
+
+  // The red edge flash is updated every frame; everything else below
+  // only needs refreshing ten times a second.
+  vignette.style.opacity = game.damageFlash * 0.9;
 
   if (uiTimer < 0.1) return; // only refresh the text 10x a second
   uiTimer = 0;
@@ -120,6 +133,26 @@ game.onFrame((dt) => {
   const px = 18 + (w.spread - 0.9) * 11;
   crosshair.style.width = `${px}px`;
   crosshair.style.height = `${px}px`;
+
+  // --- Player health ---
+  const pl = game.player;
+  const hpFrac = pl.health / pl.maxHealth;
+  // Scaling a full-width bar is much cheaper for the browser than
+  // animating its width, because it never has to re-lay out the page.
+  el.healthFill.style.transform = `scaleX(${hpFrac})`;
+  el.healthValue.textContent = Math.ceil(pl.health);
+  healthBox.classList.toggle('hurt', hpFrac <= 0.6 && hpFrac > 0.25);
+  healthBox.classList.toggle('critical', hpFrac <= 0.25);
+
+  // --- Creature health, shown only once it has noticed you ---
+  const c = game.creature;
+  const engaged = c.aware || !c.alive;
+  bossBox.classList.toggle('engaged', engaged);
+  bossBox.classList.toggle('dead', !c.alive);
+  el.bossFill.style.transform = `scaleX(${c.health / c.maxHealth})`;
+
+  // --- Death ---
+  deadScreen.classList.toggle('show', pl.isDead);
 
   const p = game.player;
   el.fps.textContent = fpsDisplay;

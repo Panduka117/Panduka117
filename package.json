@@ -12,7 +12,8 @@
     "build:standalone": "vite build && node tools/build-standalone.mjs",
     "fonts": "node tools/fetch-fonts.mjs",
     "test:touch": "node tests/touch.test.mjs",
-    "test:weapon": "node tests/weapon.test.mjs"
+    "test:weapon": "node tests/weapon.test.mjs",
+    "test:creature": "node tests/creature.test.mjs"
   },
   "dependencies": {
     "three": "^0.169.0"

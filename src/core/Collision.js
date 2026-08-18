@@ -56,6 +56,16 @@ export class CollisionWorld {
            a.min.z < b.max.z - EPS && a.max.z > b.min.z + EPS;
   }
 
+  // Would a box of this size collide with anything solid? Used by the
+  // creature to check whether it can walk somewhere before it tries.
+  isBlocked(box, ignore = null) {
+    for (const c of this.colliders) {
+      if (c === ignore || c.isEmpty()) continue;
+      if (this._overlaps(box, c)) return true;
+    }
+    return false;
+  }
+
   /**
    * Move the player and resolve collisions.
    *

@@ -179,3 +179,92 @@ export const WEAPON = {
   // --- Audio ---
   volume:        0.5,
 };
+
+// =====================================================================
+//  CREATURE - "Gargantuan", Titan Class Kaiju
+// ---------------------------------------------------------------------
+//  An ancient armoured predator dug out of the rock beneath the colony.
+//  Frost-pale stone scales, crystalline dorsal spines, a spiked tail.
+//
+//  ABOUT THE SIZE
+//  The design sheet specifies a 15 m Titan - a city-destroying boss.
+//  This first encounter uses 5 m, which is roughly three times the
+//  player's height: big enough to be frightening inside a colony whose
+//  walls are 7 m tall, small enough to fight in a plaza.
+//
+//  Set `height: 15` below to see the full Titan. Everything scales with
+//  it - reach, stride, footstep shake and hit box - so it will work,
+//  it will simply tower over every building in the level.
+// =====================================================================
+
+export const CREATURE = {
+  height:        5.0,   // metres, tip of the head to the ground
+  health:        100,
+
+  // --- Movement (metres per second) ---
+  wanderSpeed:   1.6,
+  chaseSpeed:    5.6,
+  turnSpeed:     2.2,   // radians per second
+
+  // --- Senses ---
+  detectRange:   30,    // how far it can notice the player
+  detectFov:     200,   // degrees; wide, because it hunts by scent too
+  loseRange:     45,    // beyond this it gives up and goes back to wandering
+  alertTime:     0.9,   // pause and roar before it charges
+
+  // --- Melee ---
+  // Reach is measured from the creature's centre, so it scales with
+  // the body. A claw swipe from a 5 m animal lands further away than
+  // the model looks, which is correct - the arms are long.
+  attackRange:   4.2,
+  attackDamage:  18,
+  attackWindup:  0.45,  // seconds of telegraph before the blow lands
+  attackRecover: 0.85,  // seconds of vulnerability afterwards
+  attackCooldown: 1.6,
+
+  // --- Armour: where you hit it matters ---
+  //
+  //  The design sheet calls for layered stone chest plates and
+  //  "extreme" durability, but the creature only has 100 health. Rather
+  //  than inflate the health, incoming damage is scaled by WHERE the
+  //  round lands. Total health stays exactly 100.
+  //
+  //  At the rifle's 35 damage per shot:
+  //     plate   x0.4 = 14 damage  -> 8 shots to kill
+  //     limb    x1.0 = 35 damage  -> 3 shots
+  //     head    x1.6 = 56 damage  -> 2 shots
+  //     gap     x2.0 = 70 damage  -> 2 shots
+  //
+  //  So a body-shot fight is a slog and precision is rewarded. The
+  //  glowing gaps between the dorsal plates are deliberately visible,
+  //  so the weak point can be found by looking rather than by guessing.
+  armour: {
+    head:  1.6,
+    gap:   2.0,   // exposed flesh between the dorsal plates
+    limb:  1.0,   // arms, legs, tail
+    plate: 0.4,   // the armoured chest and back
+  },
+
+  // --- Reactions ---
+  flinchTime:    0.22,
+  deathTime:     2.4,
+
+  // --- Wandering ---
+  wanderRadius:  16,    // how far from its den it will roam
+  wanderPause:   [1.5, 4.0], // seconds spent standing still between moves
+
+  // --- Where it starts, in the plaza at the north end ---
+  spawn: { x: 2, z: -30 },
+};
+
+// =====================================================================
+//  PLAYER HEALTH - the creature can now hurt you.
+// =====================================================================
+
+export const HEALTH = {
+  max:            100,
+  regenDelay:     6.0,  // seconds after being hit before healing starts
+  regenRate:      7.0,  // health per second once it starts
+  invulnerable:   0.55, // brief mercy window after a hit, so a single
+                        // attack cannot chain into instant death
+};

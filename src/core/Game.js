@@ -9,6 +9,7 @@ import { Weapon } from '../weapon/Weapon.js';
 import { ViewModel } from '../weapon/ViewModel.js';
 import { Impacts } from '../weapon/Impacts.js';
 import { Audio } from '../audio/Audio.js';
+import { Creature } from '../creature/Creature.js';
 import { TouchControls, isTouchDevice } from './TouchControls.js';
 import { PLAYER, WORLD, QUALITY, WEAPON } from '../config.js';
 
@@ -84,9 +85,17 @@ export class Game {
     );
 
     this.targets = createFiringRange(this.scene);
-    this.weapon.targets = this.targets;
+
+    // --- The creature ---
+    this.creature = new Creature(this.scene, this.collision, this.player);
+
+    // Its hit zones satisfy the same contract as the practice targets,
+    // so the weapon takes them both in one flat list and needs no
+    // knowledge that a creature exists.
+    this.weapon.targets = [...this.targets, ...this.creature.hitZones];
 
     this._wireWeapon();
+    this._wireCreature();
 
     this.clock = new THREE.Clock();
     this.targetsDestroyed = 0;
@@ -108,8 +117,18 @@ export class Game {
     };
 
     this.weapon.onHit = (hit) => {
-      // Targets get damaged and flash teal; walls just spark.
-      if (hit.type === 'target' && hit.target) {
+      // The creature, practice targets and walls all react differently.
+      if (hit.type === 'target' && hit.target && hit.target.kind === 'creature') {
+        const zone = hit.target;
+        const armoured = zone.multiplier < 1;
+        zone.takeDamage(WEAPON_DAMAGE);
+        // Sparks off armour, a darker splash in the soft gaps, so the
+        // feedback matches what the player just heard.
+        this.impacts.spawn(hit.point, hit.normal,
+                           armoured ? 0xfff0c4 : 0x7fe4ff);
+        this.audio.playCreatureHit(armoured);
+
+      } else if (hit.type === 'target' && hit.target) {
         const destroyed = hit.target.takeDamage(WEAPON_DAMAGE);
         this.impacts.spawn(hit.point, hit.normal, 0x9ff4ef);
         if (destroyed) {
@@ -126,6 +145,25 @@ export class Game {
 
     this.weapon.onDryFire = () => this.audio.playDryFire();
     this.weapon.onReloadStart = () => this.audio.playReloadSequence();
+  }
+
+  // ------------------------------------------------------------------
+  //  Connect the creature to sound and to the player's health.
+  // ------------------------------------------------------------------
+  _wireCreature() {
+    const c = this.creature;
+
+    c.onRoar = () => this.audio.playRoar();
+    c.onFootstep = (dist, scale) => this.audio.playFootstep(dist, scale);
+    c.onDeath = () => this.audio.playCreatureDeath();
+    c.onAttackLands = (damage) => this.player.takeDamage(damage);
+
+    this.player.onDamaged = () => {
+      this.audio.playPlayerHurt();
+      this.damageFlash = 1;   // read by the HUD for the red vignette
+    };
+
+    this.damageFlash = 0;
   }
 
   _bindWindowEvents() {
@@ -187,8 +225,12 @@ export class Game {
         ? 1 - (this.weapon.reloadTimer / WEAPON_RELOAD_TIME) : 0,
     });
 
+    this.creature.update(dt);
     this.impacts.update(dt);
     for (const t of this.targets) t.update(dt);
+
+    // The red edge flash after taking a hit fades out over ~1 second.
+    if (this.damageFlash > 0) this.damageFlash = Math.max(0, this.damageFlash - dt * 1.6);
 
     this.input.endFrame();
 
