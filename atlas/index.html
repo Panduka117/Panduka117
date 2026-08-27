@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#04070e">
+<title>Critical Infrastructure Atlas</title>
+<style>
+:root{
+  --space:#04070e; --panel:#0b1119; --panel2:#121b26;
+  --line:#22303e; --line2:#2e3f52;
+  --text:#e8eef4; --dim:#8ea0b0;
+  --energy:#ffa94d; --transport:#4dc4e8; --digital:#b98ce6;
+  --spacec:#4fddaa; --military:#ff7070; --choke:#ffd43b;
+  --display:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --top:env(safe-area-inset-top,0px);
+  --bot:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{
+  height:100dvh;background:var(--space);color:var(--text);
+  font-family:var(--sans);display:flex;flex-direction:column;overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+
+/* ---------- top bar ---------- */
+#top{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:calc(var(--top) + 7px) 10px 7px;
+  background:var(--panel);border-bottom:1px solid var(--line);z-index:30;
+}
+#top h1{
+  font-family:var(--display);font-size:15px;font-weight:400;
+  letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#top h1 span{color:var(--dim);font-style:italic}
+.icon{
+  width:44px;height:44px;flex:0 0 auto;border:1px solid var(--line2);
+  border-radius:9px;display:grid;place-items:center;font-size:15px;line-height:1;
+  background:var(--panel2);
+}
+.icon:active{background:var(--line)}
+.grow{flex:1;min-width:0}
+.pill{
+  border:1px solid var(--line2);border-radius:9px;background:var(--panel2);
+  padding:9px 13px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;
+  text-transform:uppercase;white-space:nowrap;
+min-height:44px;display:inline-flex;align-items:center;}
+.pill:active{background:var(--line)}
+:focus-visible{outline:2px solid var(--transport);outline-offset:2px}
+
+/* ---------- stage ---------- */
+#wrap{flex:1;display:flex;min-height:0;position:relative}
+#stage{flex:1;position:relative;min-width:0;overflow:hidden;background:var(--space)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+
+/* mode switch */
+#modes{
+  position:absolute;left:50%;transform:translateX(-50%);top:10px;
+  display:flex;background:rgba(11,17,25,.86);border:1px solid var(--line2);
+  border-radius:10px;overflow:hidden;backdrop-filter:blur(8px);z-index:5;
+}
+#modes button{
+  padding:13px 18px;min-height:44px;font-family:var(--mono);font-size:11px;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+}
+#modes button[aria-pressed="true"]{background:var(--line);color:var(--text)}
+
+/* right control stack */
+#tools{
+  position:absolute;right:9px;top:50%;transform:translateY(-50%);
+  display:flex;flex-direction:column;gap:6px;z-index:5;
+}
+#tools button{
+  width:40px;height:40px;border:1px solid var(--line2);border-radius:10px;
+  background:rgba(11,17,25,.86);backdrop-filter:blur(8px);
+  display:grid;place-items:center;font-size:15px;line-height:1;
+}
+#tools button:active{background:var(--line)}
+#tools button[aria-pressed="true"]{background:var(--line2);border-color:var(--dim)}
+
+#status{
+  position:absolute;left:10px;bottom:8px;z-index:4;pointer-events:none;
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:rgba(142,160,176,.6);
+}
+
+/* ---------- layer chips ---------- */
+#chips{
+  flex:0 0 auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;
+  padding:8px 10px calc(8px + var(--bot));background:var(--panel);
+  border-top:1px solid var(--line);z-index:20;
+}
+#chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;
+  padding:11px 14px;min-height:42px;border:1px solid var(--line2);border-radius:999px;
+  font-size:12px;white-space:nowrap;color:var(--dim);background:var(--panel2);
+}
+.chip[aria-pressed="true"]{color:var(--text);border-color:currentColor}
+.chip .sw{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.chip .ct{font-family:var(--mono);font-size:10px;opacity:.65}
+
+/* ---------- drawer (index) ---------- */
+#scrim{
+  position:fixed;inset:0;background:rgba(4,7,14,.7);z-index:40;
+  opacity:0;pointer-events:none;transition:opacity .2s;
+}
+#scrim.on{opacity:1;pointer-events:auto}
+#drawer{
+  position:fixed;left:0;top:0;bottom:0;width:min(86vw,330px);z-index:41;
+  background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;
+  transform:translateX(-102%);transition:transform .24s cubic-bezier(.3,.8,.4,1);
+  padding-top:var(--top);padding-bottom:var(--bot);
+}
+#drawer.on{transform:none}
+.dhead{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+#q{
+  flex:1;min-width:0;font-family:var(--mono);font-size:16px;padding:13px 12px;min-height:44px;
+  border:1px solid var(--line2);border-radius:9px;background:var(--panel2);color:var(--text);
+}
+#q::placeholder{color:var(--dim)}
+#q:focus{outline:none;border-color:var(--dim)}
+#list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.row{
+  padding:11px 13px;border-bottom:1px solid rgba(34,48,62,.6);
+  display:flex;gap:10px;align-items:flex-start;
+}
+.row:active{background:var(--panel2)}
+.row.on{background:var(--panel2)}
+.row .sw{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:0 0 auto}
+.row .nm{font-size:13.5px;line-height:1.3}
+.row .mt{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:3px}
+#none{padding:24px 14px;font-size:13px;color:var(--dim);line-height:1.55;display:none}
+
+/* ---------- detail sheet ---------- */
+#sheet{
+  position:absolute;left:0;right:0;bottom:0;z-index:25;
+  background:var(--panel);border-top:1px solid var(--line2);
+  border-radius:16px 16px 0 0;max-height:66%;
+  display:flex;flex-direction:column;
+  transform:translateY(102%);transition:transform .26s cubic-bezier(.3,.8,.4,1);
+  box-shadow:0 -12px 34px rgba(0,0,0,.55);
+}
+#sheet.on{transform:none}
+.grip{width:38px;height:4px;border-radius:2px;background:var(--line2);margin:8px auto 2px;flex:0 0 auto}
+.shead{padding:8px 15px 12px;border-bottom:1px solid var(--line);position:relative;flex:0 0 auto}
+.scat{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.15em;text-transform:uppercase;
+  display:flex;align-items:center;gap:7px;color:var(--dim);margin-bottom:7px;padding-right:34px;
+}
+.scat .sw{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.shead h2{font-family:var(--display);font-size:19px;font-weight:400;line-height:1.25;padding-right:34px}
+.scoord{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:7px}
+#x{position:absolute;right:11px;top:6px;width:40px;height:40px;border:1px solid var(--line2);border-radius:8px;font-size:16px;display:grid;place-items:center}
+.sbody{padding:14px 15px;font-size:14.5px;line-height:1.6;overflow-y:auto}
+.tags{padding:0 15px 16px;display:flex;flex-wrap:wrap;gap:5px}
+.tag{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;
+  border:1px solid var(--line2);padding:4px 8px;border-radius:6px;color:var(--dim);
+}
+
+/* ---------- revise ---------- */
+#quiz{position:fixed;inset:0;z-index:50;background:rgba(4,7,14,.94);display:none;
+  align-items:flex-end;justify-content:center;padding-top:var(--top)}
+#quiz.on{display:flex}
+.qbox{
+  width:100%;max-width:520px;max-height:100%;background:var(--panel);
+  border:1px solid var(--line2);border-radius:16px 16px 0 0;
+  display:flex;flex-direction:column;padding-bottom:var(--bot);
+}
+.qhead{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex:0 0 auto}
+.eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.qbody{padding:16px 15px;overflow-y:auto}
+#qPrompt{font-size:15px;line-height:1.6;margin-bottom:7px}
+#qMeta{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:15px}
+.opt{
+  display:block;width:100%;text-align:left;padding:13px 14px;margin-bottom:8px;
+  background:var(--panel2);border:1px solid var(--line2);border-radius:10px;
+  font-size:14px;line-height:1.35;
+}
+.opt:active:not(:disabled){background:var(--line)}
+.opt.right{background:rgba(79,221,170,.16);border-color:var(--spacec)}
+.opt.wrong{background:rgba(255,112,112,.15);border-color:var(--military)}
+#qNote{font-size:13px;line-height:1.55;color:var(--dim);margin:4px 0 12px;display:none}
+.qfoot{padding:12px 15px 16px;display:flex;gap:8px;border-top:1px solid var(--line);flex:0 0 auto}
+.qfoot .pill{flex:1;text-align:center}
+
+/* ---------- desktop ---------- */
+@media (min-width:780px){
+  #top{padding:11px 15px}
+  #top h1{font-size:18px}
+  #openDrawer{display:none}
+  #scrim{display:none}
+  #drawer{
+    position:relative;transform:none;width:300px;flex:0 0 300px;
+    border-right:1px solid var(--line);padding-top:0;
+  }
+  #wrap{flex-direction:row}
+  #sheet{
+    left:auto;right:14px;top:14px;bottom:auto;width:340px;
+    border-radius:12px;border:1px solid var(--line2);max-height:calc(100% - 28px);
+    transform:translateX(calc(100% + 22px));
+  }
+  #sheet.on{transform:none}
+  .grip{display:none}
+  #quiz{align-items:center;padding:20px}
+  .qbox{border-radius:14px;border:1px solid var(--line2)}
+  #chips{padding:9px 14px}
+  #tools{top:auto;bottom:14px;transform:none;flex-direction:row}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- cesium surface ---------- */
+#cv{position:absolute;inset:0;z-index:0}
+.cesium-viewer,.cesium-widget{width:100%;height:100%;background:var(--space)}
+.cesium-widget canvas{width:100%;height:100%;touch-action:none}
+/* attribution is a licensing requirement — restyled, never hidden.
+   Sits above the status line at bottom-left; the tool stack owns the right. */
+.cesium-viewer-bottom{
+  position:absolute!important;left:10px!important;right:auto!important;
+  bottom:23px!important;z-index:4;max-width:min(60%,420px);text-align:left;
+}
+.cesium-widget-credits{
+  display:flex!important;align-items:center;gap:6px;
+  font-family:var(--mono)!important;font-size:9px!important;line-height:1.4!important;
+  color:rgba(142,160,176,.5)!important;text-shadow:0 1px 2px rgba(4,7,14,.9);
+}
+.cesium-credit-logoContainer img{height:14px!important;opacity:.45}
+.cesium-credit-logoContainer{margin:0!important;padding:0!important}
+.cesium-widget-credits a{color:rgba(142,160,176,.72)!important;text-decoration:none}
+.cesium-credit-expand-link{color:rgba(142,160,176,.72)!important}
+.cesium-viewer-toolbar,.cesium-viewer-animationContainer,
+.cesium-viewer-timelineContainer,.cesium-viewer-fullscreenContainer{display:none!important}
+#status{max-width:44%}
+
+/* ---------- banner ---------- */
+#banner{
+  flex:0 0 auto;display:none;gap:9px;align-items:center;
+  padding:8px 12px;background:#1a1408;border-bottom:1px solid #3d3115;
+  font-size:12px;line-height:1.4;color:#e6d3a3;z-index:29;
+}
+#banner.on{display:flex}
+#banner button{
+  flex:0 0 auto;font-family:var(--mono);font-size:10px;letter-spacing:.08em;
+  text-transform:uppercase;border:1px solid #5c4a1d;border-radius:7px;
+  padding:7px 10px;min-height:34px;color:#f0dfb0;
+}
+#banner button:active{background:#2a2110}
+#banner .bmsg{flex:1;min-width:0}
+
+/* ---------- boot / fatal ---------- */
+#boot{
+  position:absolute;inset:0;z-index:6;display:grid;place-items:center;
+  background:var(--space);text-align:center;padding:24px;
+}
+#boot.off{display:none}
+#boot .bt{font-family:var(--mono);font-size:11px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--dim)}
+#boot .bs{font-size:13px;line-height:1.6;color:var(--dim);margin-top:10px;max-width:34ch}
+
+/* ---------- setup ---------- */
+#setup{position:fixed;inset:0;z-index:60;background:rgba(4,7,14,.94);display:none;
+  align-items:flex-end;justify-content:center;padding-top:var(--top)}
+#setup.on{display:flex}
+#setup .qbody{padding-bottom:4px}
+.sp{font-size:13.5px;line-height:1.6;color:var(--text);margin-bottom:16px}
+.sp2{font-size:11.5px;line-height:1.55;color:var(--dim);margin:6px 0 16px}
+.sp3{font-size:11.5px;line-height:1.55;color:var(--dim);margin:2px 0 4px;
+  border-top:1px solid var(--line);padding-top:12px}
+.sp2 a{color:var(--transport)}
+.lb{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--text);margin-bottom:7px}
+.lb span{color:var(--dim);letter-spacing:.06em}
+.fin{
+  width:100%;font-family:var(--mono);font-size:16px;padding:12px;min-height:44px;
+  border:1px solid var(--line2);border-radius:9px;background:var(--panel2);color:var(--text);
+}
+.fin:focus{outline:none;border-color:var(--dim)}
+.fin::placeholder{color:#4a5a68}
+.shint{
+  font-family:var(--mono);font-size:10.5px;line-height:1.5;color:var(--dim);
+  border-left:2px solid var(--line2);padding:2px 0 2px 9px;margin-top:12px;
+}
+@media (min-width:780px){
+  #setup{align-items:center;padding:20px}
+  #setup .qbox{border-radius:14px;border:1px solid var(--line2)}
+}
+</style>
+</head>
+<body>
+
+<div id="top">
+  <button class="icon" id="openDrawer" aria-label="Open index">☰</button>
+  <h1>Infrastructure <span>Atlas</span></h1>
+  <div class="grow"></div>
+  <button class="pill" id="reviseBtn">Revise</button>
+</div>
+
+<div id="banner" role="status">
+  <span class="bmsg"></span>
+  <button id="bannerAct">Set up</button>
+</div>
+
+<div id="wrap">
+  <aside id="drawer">
+    <div class="dhead">
+      <input id="q" type="search" placeholder="Search sites, countries" autocomplete="off">
+      <button class="icon" id="closeDrawer" aria-label="Close index">×</button>
+    </div>
+    <div id="list"></div>
+    <div id="none">Nothing matches. Clear the search or switch a layer back on.</div>
+  </aside>
+
+  <div id="stage">
+    <div id="cv"></div>
+
+    <div id="boot">
+      <div>
+        <div class="bt">Acquiring imagery</div>
+        <div class="bs">Loading the 3D engine.</div>
+      </div>
+    </div>
+
+    <div id="modes">
+      <button id="mGlobe" aria-pressed="true">Orbital</button>
+      <button id="mFlat" aria-pressed="false">Flat</button>
+    </div>
+
+    <div id="tools">
+      <button id="zin" aria-label="Zoom in">+</button>
+      <button id="zout" aria-label="Zoom out">−</button>
+      <button id="home" aria-label="Reset view">⌂</button>
+      <button id="spin" aria-label="Auto-rotate" aria-pressed="false">↻</button>
+      <button id="sun" aria-label="Show daylight" aria-pressed="false">☀</button>
+      <button id="keys" aria-label="Imagery credentials">⚙</button>
+    </div>
+
+    <div id="status">—</div>
+
+    <div id="sheet">
+      <div class="grip"></div>
+      <div class="shead">
+        <button id="x" aria-label="Close">×</button>
+        <div class="scat"><span class="sw" id="sSw"></span><span id="sCat"></span></div>
+        <h2 id="sName"></h2>
+        <div class="scoord" id="sCoord"></div>
+      </div>
+      <div class="sbody" id="sNote"></div>
+      <div class="tags" id="sTags"></div>
+    </div>
+  </div>
+</div>
+
+<div id="chips"></div>
+<div id="scrim"></div>
+
+<div id="quiz">
+  <div class="qbox">
+    <div class="qhead">
+      <span class="eyebrow">Identify the site</span>
+      <span class="eyebrow" id="score">0 / 0</span>
+    </div>
+    <div class="qbody">
+      <div id="qPrompt"></div>
+      <div id="qMeta"></div>
+      <div id="qOpts"></div>
+      <div id="qNote"></div>
+    </div>
+    <div class="qfoot">
+      <button class="pill" id="qNext">Next</button>
+      <button class="pill" id="qShow">Locate</button>
+      <button class="pill" id="qQuit">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="setup">
+  <div class="qbox">
+    <div class="qhead">
+      <span class="eyebrow">Imagery credentials</span>
+      <button class="icon" id="setupX" aria-label="Close">×</button>
+    </div>
+    <div class="qbody">
+      <p class="sp">Photorealistic 3D terrain and buildings are streamed from Google.
+        Provide either credential below — you only need one.</p>
+
+      <label class="lb" for="ionIn">Cesium ion token <span>— free, recommended</span></label>
+      <input id="ionIn" class="fin" type="password" autocomplete="off" spellcheck="false" placeholder="eyJhbGciOi…">
+      <p class="sp2">Sign up free at <a href="https://ion.cesium.com/tokens" target="_blank" rel="noopener">ion.cesium.com/tokens</a>
+        and copy the default token. Ion relays Google's tiles for you, so no billing account is needed.</p>
+
+      <label class="lb" for="gkeyIn">Google Maps API key <span>— needs billing</span></label>
+      <input id="gkeyIn" class="fin" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+      <p class="sp2">Needs a Google Cloud project with the Map Tiles API enabled. Restrict the key
+        by HTTP referrer and set a quota cap before using it.</p>
+
+      <p class="sp3">Kept in this browser's local storage only. It is sent to Cesium and Google to
+        fetch tiles, and nowhere else. Without either, the atlas still runs on free flat
+        satellite imagery.</p>
+    </div>
+    <div class="qfoot">
+      <button class="pill" id="setupSave">Save</button>
+      <button class="pill" id="setupClear">Clear</button>
+      <button class="pill" id="setupSkip">Not now</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATS = {
+  energy   :{label:"Energy & resources", color:"var(--c-energy)",   hex:"#c2610f"},
+  transport:{label:"Transport & logistics", color:"var(--c-transport)", hex:"#1f6f8b"},
+  digital  :{label:"Digital & industrial", color:"var(--c-digital)", hex:"#6b4a9e"},
+  space    :{label:"Spaceports", color:"var(--c-space)", hex:"#0f7a5a"},
+  military :{label:"Military & nuclear", color:"var(--c-military)", hex:"#a8202c"},
+  choke    :{label:"Maritime chokepoints", color:"var(--c-choke)", hex:"#141414"}
+};
+
+const RAW = [
+/* ---------- ENERGY & RESOURCES ---------- */
+["Three Gorges Dam","energy",30.82,111.00,"China","The largest power station on Earth by installed capacity, around 22.5 GW. It also controls flooding on the Yangtze, which is arguably the more important job.",["hydro","record"]],
+["Itaipu Dam","energy",-25.41,-54.59,"Brazil / Paraguay","Binational dam on the Paraná. Supplies a large share of Paraguay's entire electricity demand and a meaningful slice of Brazil's.",["hydro"]],
+["Baihetan Dam","energy",27.22,102.90,"China","Second-largest hydro plant ever built, on the Jinsha. Part of a cascade of megadams feeding eastern China through long-distance HVDC.",["hydro"]],
+["Xiluodu Dam","energy",28.25,103.60,"China","Another link in the Jinsha cascade. The cascade as a system matters more than any single dam in it.",["hydro"]],
+["Belo Monte","energy",-3.13,-51.78,"Brazil","Huge nameplate capacity but heavily seasonal — output collapses in the dry season. A good lesson that capacity is not the same as reliable supply.",["hydro"]],
+["Guri Dam","energy",7.76,-63.00,"Venezuela","Supplies the large majority of Venezuela's electricity. Its degradation has driven repeated nationwide blackouts.",["hydro","fragile"]],
+["Grand Coulee","energy",47.96,-118.98,"United States","Largest US power station. Anchors the Columbia River system that made Pacific Northwest aluminium — and now data centres — possible.",["hydro"]],
+["Aswan High Dam","energy",23.97,32.88,"Egypt","Controls the Nile's flood cycle for the whole of Egypt. Water security and power security are the same object here.",["hydro","water"]],
+["Grand Ethiopian Renaissance Dam","energy",11.21,35.09,"Ethiopia","Africa's largest hydro project, on the Blue Nile. The central flashpoint in Nile water politics with Egypt and Sudan.",["hydro","water","contested"]],
+["Sayano-Shushenskaya","energy",52.83,91.37,"Russia","Russia's largest power plant. Its 2009 turbine failure is a standard case study in catastrophic infrastructure ageing.",["hydro"]],
+["Tarbela Dam","energy",34.09,72.69,"Pakistan","Indus River. Power, irrigation and flood control for a country where the Indus basin is effectively the entire agricultural economy.",["hydro","water"]],
+["Hoover Dam","energy",36.02,-114.74,"United States","Modest by modern standards, but it regulates the Colorado for seven states and Mexico. Lake Mead's level is a live indicator of Western US water stress.",["hydro","water"]],
+["Kashiwazaki-Kariwa","energy",37.43,138.60,"Japan","Largest nuclear station by capacity ever built. Mostly idle since Fukushima — a reminder that installed capacity can be politically stranded.",["nuclear"]],
+["Bruce Nuclear","energy",44.32,-81.60,"Canada","Largest operating nuclear plant by output. Carries a large share of Ontario's grid.",["nuclear"]],
+["Zaporizhzhia NPP","energy",47.51,34.59,"Ukraine","Europe's largest nuclear plant, in an active war zone. The clearest live example of infrastructure as a strategic hostage.",["nuclear","contested"]],
+["Gravelines","energy",51.02,2.14,"France","One of the largest nuclear sites in Western Europe. France's fleet makes it a structural electricity exporter to its neighbours.",["nuclear"]],
+["Palo Verde","energy",33.39,-112.86,"United States","Largest US nuclear plant, and the only major one not sited on a large natural body of water — it cools with treated wastewater.",["nuclear"]],
+["Barakah","energy",23.97,52.19,"UAE","The Arab world's first nuclear power plant. A deliberate move to free oil and gas for export rather than domestic burning.",["nuclear"]],
+["Olkiluoto","energy",61.24,21.44,"Finland","Home of the EPR reactor whose overruns became the cautionary tale for Western nuclear construction, and of the Onkalo deep waste repository.",["nuclear","waste"]],
+["Kudankulam","energy",8.17,77.71,"India","India's largest nuclear station, built with Russian reactors. A marker of the India–Russia technology relationship.",["nuclear"]],
+["Tuoketuo Power Station","energy",40.20,111.20,"China","Among the largest coal-fired stations on Earth. Coal still underwrites the majority of Chinese generation despite enormous renewable buildout.",["coal"]],
+["Taichung Power Plant","energy",24.21,120.48,"Taiwan","One of the world's largest single coal plants, and historically one of the largest single-point CO2 emitters.",["coal"]],
+["Drax","energy",53.74,-0.99,"United Kingdom","Converted from coal to imported wood pellets. The centre of the argument over whether biomass accounting is honest.",["biomass","contested"]],
+["Ghawar Field","energy",25.40,49.30,"Saudi Arabia","The largest conventional oil field ever found. Decades of global supply have rested on this one geological structure.",["oil","record"]],
+["Abqaiq Processing","energy",25.93,49.68,"Saudi Arabia","Arguably the single most important piece of oil infrastructure on the planet — most Saudi crude is stabilised here. The 2019 drone strike briefly removed about 5% of world supply.",["oil","fragile"]],
+["Ras Tanura Terminal","energy",26.64,50.16,"Saudi Arabia","The largest offshore oil loading facility in the world. Abqaiq's output leaves through here.",["oil"]],
+["Burgan Field","energy",28.90,47.90,"Kuwait","Second-largest conventional oil field. Set alight during the 1991 withdrawal — infrastructure as a scorched-earth target.",["oil"]],
+["Permian Basin","energy",31.90,-102.30,"United States","The shale play that turned the US into the largest oil producer. Short well life means production responds to price within months, not years.",["oil","shale"]],
+["South Pars / North Field","energy",26.00,52.00,"Qatar / Iran","The largest natural gas field on Earth, split across a maritime border. Underwrites Qatari LNG and much of Iran's domestic gas.",["gas","record","contested"]],
+["Urengoy Field","energy",66.00,76.60,"Russia","One of the largest gas fields ever developed, and the historic source of Soviet and Russian gas exports to Europe.",["gas"]],
+["Bovanenkovo","energy",70.30,68.40,"Russia","Yamal Peninsula gas, and the anchor of Russia's pivot toward Arctic LNG and eastward pipelines.",["gas","arctic"]],
+["Cushing, Oklahoma","energy",35.98,-96.77,"United States","A small town that is the physical delivery point for WTI crude futures. Tank levels here move a global benchmark price.",["oil","pricing"]],
+["Sabine Pass LNG","energy",29.73,-93.87,"United States","The terminal that started large-scale US LNG export and reshaped European gas supply after 2022.",["gas","lng"]],
+["Gorgon LNG","energy",-20.70,115.00,"Australia","One of the largest LNG projects ever built, feeding North Asian demand.",["gas","lng"]],
+["Mozyr Pipeline Hub","energy",52.05,29.27,"Belarus","Junction on the Druzhba pipeline, the longest oil pipeline system in the world, splitting flows toward Poland and toward Hungary and Slovakia.",["oil","pipeline"]],
+["Nord Stream Landfall","energy",54.14,13.64,"Germany","German landing point of the Baltic gas pipelines. The 2022 sabotage of the offshore sections showed how exposed undersea energy links are.",["gas","pipeline","fragile"]],
+["Power of Siberia Source","energy",60.00,122.00,"Russia","Chayanda field, feeding the pipeline that redirects Russian gas from Europe toward China.",["gas","pipeline"]],
+["Changji UHVDC Terminal","energy",44.00,87.30,"China","Western end of an ultra-high-voltage DC line carrying power over 3,000 km to eastern China. UHVDC is how China decouples where power is made from where it is used.",["grid","hvdc"]],
+["Rio Madeira HVDC","energy",-8.76,-63.90,"Brazil","One of the longest transmission links in the world, moving Amazon hydro to São Paulo.",["grid","hvdc"]],
+["ITER","energy",43.70,5.75,"France","The international fusion experiment. Not a power plant — a test of whether the physics and engineering can scale at all.",["fusion","research"]],
+["Mountain Pass Mine","energy",35.47,-115.53,"United States","The only significant rare earth mine in the US. Ore is still largely processed abroad, which is the actual bottleneck.",["minerals"]],
+["Baotou Rare Earth Complex","energy",40.66,109.84,"China","The centre of global rare earth separation and refining. Mining is widely distributed; processing is not.",["minerals","chokepoint"]],
+["Katanga Copper Belt","energy",-10.70,26.70,"DR Congo","The dominant source of world cobalt, essential to current battery chemistries. Concentrated supply in a fragile governance environment.",["minerals","fragile"]],
+["Escondida Mine","energy",-24.26,-69.07,"Chile","The largest copper mine on Earth. Copper demand scales directly with electrification.",["minerals"]],
+["Salar de Atacama","energy",-23.50,-68.20,"Chile","Brine lithium extraction in the driest desert in the world — cheap lithium, contested water.",["minerals","water"]],
+["Greenbushes Mine","energy",-33.86,116.06,"Australia","The largest hard-rock lithium mine. Australia mines it; most conversion to battery-grade chemicals happens in China.",["minerals"]],
+
+/* ---------- TRANSPORT & LOGISTICS ---------- */
+["Port of Shanghai / Yangshan","transport",30.62,122.06,"China","The busiest container port in the world. Yangshan is built on offshore islands linked by a 32 km bridge because the mainland shelf is too shallow.",["port","record"]],
+["Port of Singapore","transport",1.26,103.75,"Singapore","The largest transshipment hub anywhere — most boxes here are changing ships, not entering the country. Its position at the end of Malacca is the whole business model.",["port"]],
+["Ningbo-Zhoushan","transport",29.87,121.85,"China","World's largest port by cargo tonnage. Bulk commodities rather than containers dominate.",["port"]],
+["Port of Shenzhen","transport",22.50,113.90,"China","Export gateway for the Pearl River Delta manufacturing belt.",["port"]],
+["Port of Busan","transport",35.09,129.05,"South Korea","Northeast Asia's main transshipment hub and a key node for Trans-Pacific services.",["port"]],
+["Port of Rotterdam","transport",51.95,4.13,"Netherlands","Europe's largest port and its main energy import gateway — crude, LNG, and refined products for the whole northwest European hinterland.",["port","energy"]],
+["Port of Antwerp-Bruges","transport",51.28,4.32,"Belgium","Europe's chemical cluster port. Also, unavoidably, a primary European entry point for cocaine.",["port","chemicals"]],
+["Port of Hamburg","transport",53.53,9.93,"Germany","Deep inland on the Elbe, serving central Europe and the Baltic.",["port"]],
+["Jebel Ali","transport",25.01,55.06,"UAE","The largest man-made harbour in the world and the main transshipment point between Asia, Africa and the Middle East.",["port"]],
+["Los Angeles / Long Beach","transport",33.74,-118.26,"United States","The main US gateway for Asian imports. Its 2021 congestion showed how a single node can propagate inflation nationwide.",["port","fragile"]],
+["Port of New York & New Jersey","transport",40.67,-74.13,"United States","Largest port on the US East Coast, and the reason the Bayonne Bridge was raised to admit post-Panamax ships.",["port"]],
+["Port of Santos","transport",-23.96,-46.31,"Brazil","Latin America's largest port. Soy and sugar leaving here shape global food prices.",["port","agriculture"]],
+["Port of Durban","transport",-29.87,31.02,"South Africa","Sub-Saharan Africa's busiest container port and a bottleneck for the region's trade.",["port"]],
+["Port of Colombo","transport",6.94,79.84,"Sri Lanka","South Asia's main transshipment hub, sitting directly on the Indian Ocean east–west trunk route. Much of India's container traffic is relayed through here.",["port"]],
+["Port Klang","transport",3.00,101.39,"Malaysia","Major Malacca Strait transshipment port, in direct competition with Singapore.",["port"]],
+["Port of Hong Kong","transport",22.32,114.13,"Hong Kong","Historically the world's busiest container port, now displaced by mainland ports but still a major financial and logistics node.",["port"]],
+["Port Hedland","transport",-20.31,118.58,"Australia","The largest bulk export port on Earth. Iron ore leaving here is the raw input for Chinese steel.",["port","bulk"]],
+["Port of Piraeus","transport",37.94,23.63,"Greece","Chinese-operated, and the intended maritime terminus of the Belt and Road route into Europe.",["port","bri"]],
+["Port of Vancouver","transport",49.29,-123.11,"Canada","Canada's Pacific gateway for grain, potash, coal and containers.",["port"]],
+["Hartsfield-Jackson (ATL)","transport",33.64,-84.43,"United States","Busiest passenger airport in the world, engineered as a hub — most travellers here never leave the terminal.",["airport"]],
+["Dubai International (DXB)","transport",25.25,55.36,"UAE","Busiest airport for international passengers. Built on the geographic fact that most of the world's population lives within eight hours' flying time.",["airport"]],
+["Hong Kong International (HKG)","transport",22.31,113.91,"Hong Kong","Consistently the world's busiest air cargo airport. High-value electronics move by air, not sea.",["airport","cargo"]],
+["Memphis International (MEM)","transport",35.04,-89.98,"United States","FedEx's global superhub. The overnight-delivery model exists because packages are flown here, sorted at night, and flown back out.",["airport","cargo"]],
+["Louisville Muhammad Ali (SDF)","transport",38.17,-85.74,"United States","UPS Worldport. Same principle as Memphis, different carrier.",["airport","cargo"]],
+["Ted Stevens Anchorage (ANC)","transport",61.17,-149.99,"United States","A refuelling and transfer point on the great-circle route between Asia and North America. Enormous cargo volumes for a city of its size.",["airport","cargo"]],
+["London Heathrow (LHR)","transport",51.47,-0.45,"United Kingdom","Europe's busiest airport, running at near-total runway saturation with only two runways.",["airport"]],
+["Istanbul Airport (IST)","transport",41.26,28.74,"Turkey","Purpose-built to make Istanbul a global connecting hub between Europe, Asia and Africa.",["airport"]],
+["Beijing Daxing (PKX)","transport",39.51,116.41,"China","One of the largest single terminal buildings ever constructed, built to relieve Beijing Capital.",["airport"]],
+["Singapore Changi (SIN)","transport",1.36,103.99,"Singapore","Southeast Asia's principal connecting hub, and a deliberate instrument of national economic strategy.",["airport"]],
+["Frankfurt Airport (FRA)","transport",50.03,8.56,"Germany","Lufthansa's hub and a major European cargo gateway.",["airport"]],
+["Dubai World Central / Al Maktoum","transport",24.90,55.16,"UAE","Planned successor to DXB, intended to eventually become the largest airport ever built.",["airport"]],
+["Khorgos Gateway","transport",44.20,80.40,"Kazakhstan / China","The largest dry port in the world, where Chinese and former-Soviet rail gauges meet and containers must be lifted between trains.",["rail","bri","gauge"]],
+["Alashankou","transport",45.17,82.57,"China","The other major China–Kazakhstan rail crossing, and a significant oil pipeline entry point.",["rail","bri"]],
+["Novosibirsk Rail Junction","transport",55.03,82.92,"Russia","Central node of the Trans-Siberian, the longest railway line in the world and Russia's east–west spine.",["rail"]],
+["Chicago Rail Hub","transport",41.85,-87.65,"United States","Six of the seven North American Class I railroads meet here. Freight often takes longer to cross Chicago than to reach it.",["rail","bottleneck"]],
+["Duisburg Inland Port","transport",51.45,6.73,"Germany","The largest inland port in the world and the European terminus for China–Europe block trains.",["rail","bri"]],
+["Gotthard Base Tunnel","transport",46.50,8.60,"Switzerland","The longest and deepest rail tunnel ever built, driven under the Alps to move freight off Alpine roads.",["rail","tunnel"]],
+["Channel Tunnel","transport",50.92,1.78,"UK / France","The only fixed link between Britain and the continent, and a single point of failure for a large volume of trade.",["rail","tunnel","fragile"]],
+
+/* ---------- MARITIME CHOKEPOINTS ---------- */
+["Strait of Hormuz","choke",26.57,56.25,"Iran / Oman","The most important oil chokepoint on Earth. Roughly a fifth of global petroleum liquids passes through a channel whose shipping lanes are only a few kilometres wide.",["oil","critical"]],
+["Strait of Malacca","choke",2.50,101.30,"Malaysia / Indonesia / Singapore","The shortest sea route between the Indian and Pacific Oceans, and the artery for most Chinese, Japanese and Korean energy imports. The narrowest point is under 3 km.",["trade","oil","critical"]],
+["Suez Canal","choke",30.50,32.35,"Egypt","Removes roughly 9,000 km from the Asia–Europe route. The 2021 Ever Given grounding blocked it for six days and disrupted global schedules for months.",["trade","critical"]],
+["Bab el-Mandeb","choke",12.58,43.33,"Yemen / Djibouti","The southern gate to the Red Sea. Close this and the Suez Canal is worthless — traffic reroutes around Africa.",["trade","oil","critical"]],
+["Panama Canal","choke",9.08,-79.68,"Panama","Links Atlantic and Pacific. Uniquely vulnerable among chokepoints because it is fed by fresh water — drought reduces the number of ships that can transit per day.",["trade","water","critical"]],
+["Bosphorus","choke",41.12,29.07,"Turkey","The only outlet from the Black Sea. Governed by the 1936 Montreux Convention, which limits warship transits and gives Turkey unusual leverage.",["trade","grain","legal"]],
+["Danish Straits","choke",56.00,11.00,"Denmark / Sweden","The exit from the Baltic, and the route Russian Baltic oil exports must take.",["oil"]],
+["Strait of Gibraltar","choke",35.97,-5.50,"Spain / Morocco","The Mediterranean's Atlantic gate, about 13 km wide at its narrowest.",["trade"]],
+["Taiwan Strait","choke",24.50,119.50,"Taiwan / China","A very large share of world container traffic passes through it, on top of its obvious military significance.",["trade","contested"]],
+["Dover Strait","choke",51.00,1.50,"UK / France","The busiest shipping lane in the world by vessel count, run under a formal traffic separation scheme.",["trade"]],
+["Luzon Strait","choke",20.50,121.00,"Philippines / Taiwan","Deep-water gate between the South China Sea and the Pacific — the route deep-diving submarines prefer, and a dense submarine cable corridor.",["naval","cables"]],
+["Sunda Strait","choke",-6.00,105.80,"Indonesia","Malacca's main alternative, but shallow and narrow enough that the largest ships cannot use it.",["trade"]],
+["Lombok Strait","choke",-8.60,115.80,"Indonesia","Deep enough for the largest vessels, and the fallback if Malacca closes — at the cost of several days' sailing.",["trade"]],
+["Bering Strait","choke",65.80,-168.90,"Russia / United States","82 km between two nuclear powers, and the Pacific entrance to the increasingly navigable Arctic routes.",["arctic","naval"]],
+["Cape of Good Hope","choke",-34.36,18.47,"South Africa","Not a strait, but the diversion route whenever Suez or Bab el-Mandeb is unusable. Adds roughly 10 days to Asia–Europe voyages.",["trade","alternate"]],
+
+/* ---------- DIGITAL & INDUSTRIAL ---------- */
+["Ashburn, Virginia","digital",39.02,-77.46,"United States","\"Data Center Alley\". An extraordinary share of global internet traffic transits this one county in northern Virginia — an accident of early network history that compounded.",["datacenter","record"]],
+["DE-CIX Frankfurt","digital",50.11,8.68,"Germany","One of the largest internet exchange points in the world by peak traffic. Exchanges are where separate networks physically hand traffic to each other.",["ixp"]],
+["AMS-IX Amsterdam","digital",52.37,4.89,"Netherlands","Major European exchange, historically important because of the Netherlands' early liberal telecoms policy.",["ixp"]],
+["LINX London","digital",51.51,-0.13,"United Kingdom","London Internet Exchange, and the anchor of the UK's role as a transatlantic gateway.",["ixp"]],
+["Marseille Cable Hub","digital",43.30,5.37,"France","Where cables from Asia, Africa and the Middle East come ashore in Europe. Has grown into one of the fastest-rising interconnection points anywhere.",["cables"]],
+["Egypt Cable Corridor","digital",31.20,29.92,"Egypt","Nearly all Europe–Asia submarine cables cross Egyptian territory, mostly overland between two coasts. A single-country dependency that has no easy substitute.",["cables","chokepoint","fragile"]],
+["Fujairah","digital",25.12,56.34,"UAE","Cable landing station outside the Strait of Hormuz — deliberately sited so Gulf connectivity does not depend on the strait staying open.",["cables"]],
+["Bude","digital",50.83,-4.55,"United Kingdom","Transatlantic cable landing point on the Cornish coast, and a longstanding signals intelligence site.",["cables","sigint"]],
+["Virginia Beach Landing","digital",36.85,-75.98,"United States","US landing point for several high-capacity transatlantic cables built by content companies rather than telecom carriers.",["cables"]],
+["Toucheng Landing","digital",24.86,121.83,"Taiwan","Cable landing on Taiwan's northeast coast. Taiwan's connectivity depends on a small number of cables in contested waters.",["cables","fragile"]],
+["Mumbai Cable Landing","digital",19.08,72.87,"India","India's main international connectivity gateway, concentrating a huge share of the country's bandwidth.",["cables"]],
+["Chennai Landing","digital",13.08,80.28,"India","India's second major landing cluster, serving routes east toward Singapore.",["cables"]],
+["Luanda Landing","digital",-8.90,13.20,"Angola","West African landing point for the cables that carry most of the continent's international traffic.",["cables"]],
+["Hillsboro, Oregon","digital",45.52,-122.99,"United States","Pacific cable landing cluster and data centre hub, powered by cheap Columbia River hydro.",["cables","datacenter"]],
+["TSMC Fab 18, Tainan","digital",23.10,120.28,"Taiwan","Where the most advanced logic chips on Earth are made. Probably the single most concentrated point of technological dependency in the world economy.",["semiconductors","critical"]],
+["TSMC Hsinchu","digital",24.78,121.00,"Taiwan","TSMC's original base and R&D centre, inside the Hsinchu Science Park cluster.",["semiconductors"]],
+["Samsung Pyeongtaek","digital",37.00,127.06,"South Korea","One of the largest semiconductor fabrication complexes ever built, central to global memory supply.",["semiconductors"]],
+["SK Hynix Icheon","digital",37.27,127.44,"South Korea","Major memory producer. Between Samsung and SK Hynix, Korea dominates DRAM.",["semiconductors"]],
+["ASML Veldhoven","digital",51.42,5.40,"Netherlands","The only company that makes extreme ultraviolet lithography machines. Every leading-edge chip on Earth traces back to equipment from this one town.",["semiconductors","monopoly","critical"]],
+["Intel Ocotillo","digital",33.31,-111.94,"United States","Intel's main US leading-edge site, and the focus of American efforts to re-shore advanced fabrication.",["semiconductors"]],
+["SMIC Shanghai","digital",31.28,121.60,"China","China's leading foundry, and the centre of the effort to build advanced capability under export controls.",["semiconductors","contested"]],
+["Shin-Etsu Shirakawa","digital",37.13,140.21,"Japan","Silicon wafer production. Japan dominates several upstream materials that receive far less attention than the fabs themselves.",["materials"]],
+["Zeiss Oberkochen","digital",48.78,10.10,"Germany","Makes the optics inside ASML's machines. The dependency chain runs deeper than most maps of it show.",["materials","monopoly"]],
+
+/* ---------- SPACEPORTS ---------- */
+["Kennedy Space Center / Cape Canaveral","space",28.57,-80.65,"United States","The busiest launch complex in the world. Sited on the east coast so rockets gain speed from Earth's rotation and drop stages over ocean.",["launch"]],
+["Vandenberg SFB","space",34.74,-120.57,"United States","West coast site used for polar and sun-synchronous orbits, launching south over open Pacific.",["launch","polar"]],
+["Starbase, Boca Chica","space",25.99,-97.16,"United States","SpaceX's Starship development and launch site on the Texas coast.",["launch","test"]],
+["Baikonur Cosmodrome","space",45.96,63.31,"Kazakhstan","The oldest and largest spaceport, leased by Russia from Kazakhstan. Sputnik, Gagarin and every Soyuz crew launch flew from here.",["launch","historic"]],
+["Plesetsk Cosmodrome","space",62.93,40.58,"Russia","High-latitude military cosmodrome, historically the most-used launch site in the world by total launches.",["launch","military"]],
+["Vostochny Cosmodrome","space",51.88,128.33,"Russia","Built to reduce Russian dependence on Baikonur, on sovereign territory in the Far East.",["launch"]],
+["Jiuquan","space",40.96,100.29,"China","China's crewed launch site, in the Gobi Desert. All Shenzhou missions launch here.",["launch","crewed"]],
+["Wenchang","space",19.61,110.95,"China","Coastal site on Hainan. Low latitude improves payload to orbit, and the sea route allows delivery of the largest rocket stages.",["launch"]],
+["Xichang","space",28.25,102.03,"China","Inland site used heavily for geostationary and lunar missions.",["launch"]],
+["Taiyuan","space",38.85,111.61,"China","Used for polar and sun-synchronous orbits, including much of China's Earth observation fleet.",["launch","polar"]],
+["Satish Dhawan (Sriharikota)","space",13.72,80.23,"India","India's only orbital launch site. Low latitude and an eastern coastline make it well placed.",["launch"]],
+["Tanegashima","space",30.40,130.97,"Japan","Japan's main orbital site, on an island south of Kyushu.",["launch"]],
+["Guiana Space Centre","space",5.24,-52.77,"France / ESA","Europe's spaceport, only 5° from the equator — the best-positioned major launch site on Earth for geostationary missions.",["launch","equatorial"]],
+["Mahia Peninsula","space",-39.26,177.86,"New Zealand","Rocket Lab's private launch site, and the first significant commercial spaceport outside the traditional powers.",["launch","commercial"]],
+["Alcântara","space",-2.37,-44.40,"Brazil","One of the closest sites to the equator anywhere, long underused relative to its geographic advantage.",["launch","equatorial"]],
+["Semnan Space Centre","space",35.23,53.92,"Iran","Iran's satellite launch site. Space launch and ballistic missile programmes share most of their engineering.",["launch","dual-use"]],
+["Sohae Station","space",39.66,124.71,"North Korea","North Korean satellite launch site, watched closely for the same dual-use reason.",["launch","dual-use"]],
+["Palmachim","space",31.88,34.68,"Israel","Israel launches westward over the Mediterranean — against Earth's rotation, because launching east would overfly neighbours. A rare case where politics beats physics.",["launch","retrograde"]],
+["Naro Space Center","space",34.43,127.53,"South Korea","South Korea's launch site, supporting its indigenous Nuri rocket.",["launch"]],
+["Esrange","space",67.89,21.10,"Sweden","Long-established sounding rocket and research range inside the Arctic Circle.",["launch","research"]],
+["Andøya","space",69.29,16.02,"Norway","Arctic launch and research range, developing orbital capability for polar missions.",["launch","polar"]],
+
+/* ---------- MILITARY & NUCLEAR ----------
+   Base- and installation-level locations as published in open reference
+   sources (FAS Nuclear Notebook, SIPRI Yearbook, national fact sheets). */
+["Naval Station Norfolk","military",36.95,-76.33,"United States","The largest naval base in the world, home to the US Atlantic Fleet and its carrier groups.",["naval","hq"]],
+["Naval Base San Diego","military",32.68,-117.13,"United States","Principal Pacific Fleet surface base.",["naval"]],
+["Pearl Harbor–Hickam","military",21.35,-157.95,"United States","US Indo-Pacific Command's centre of gravity, and the reason Hawaii is a strategic asset rather than just a state.",["naval","hq"]],
+["Ramstein Air Base","military",49.44,7.60,"Germany","The main US air mobility hub for Europe, Africa and the Middle East. Almost nothing moves into those theatres without passing through here.",["airbase","hub"]],
+["Diego Garcia","military",-7.31,72.41,"UK / US","Isolated Indian Ocean atoll used as a bomber and logistics base. Its value is that nothing is within reach of it.",["airbase","naval","remote"]],
+["Andersen AFB, Guam","military",13.58,144.92,"United States","US power projection anchor in the western Pacific, and consequently a primary target in any regional conflict.",["airbase"]],
+["Camp Humphreys","military",36.96,127.03,"South Korea","The largest US overseas military base, built by consolidating installations away from the DMZ.",["army","record"]],
+["Yokosuka Naval Base","military",35.29,139.66,"Japan","Home port of the US Seventh Fleet — the only US carrier permanently forward-deployed outside American territory.",["naval","hq"]],
+["Kadena Air Base","military",26.36,127.77,"Japan","Largest US air base in the Pacific, on Okinawa. Its proximity to Taiwan is the entire point, and the source of local friction.",["airbase"]],
+["Al Udeid Air Base","military",25.12,51.32,"Qatar","Forward headquarters for US Central Command air operations across the Middle East.",["airbase","hq"]],
+["Naval Support Activity Bahrain","military",26.20,50.60,"Bahrain","Headquarters of the US Fifth Fleet, responsible for the Gulf and the approaches to Hormuz.",["naval","hq"]],
+["Camp Lemonnier","military",11.55,43.16,"Djibouti","The only permanent US base in Africa, positioned at Bab el-Mandeb.",["base"]],
+["PLA Support Base Djibouti","military",11.59,43.06,"China","China's first overseas military base, a few kilometres from the American one. The clearest single image of the current strategic competition.",["base","overseas"]],
+["Incirlik Air Base","military",37.00,35.42,"Turkey","NATO air base, and one of the European sites reported to host US nuclear gravity bombs under sharing arrangements.",["airbase","nuclear-sharing"]],
+["Aviano Air Base","military",46.03,12.60,"Italy","US air base in northern Italy, also associated with nuclear sharing.",["airbase","nuclear-sharing"]],
+["RAF Lakenheath","military",52.41,0.56,"United Kingdom","Largest US Air Force base in England, hosting F-35 and F-15E squadrons.",["airbase"]],
+["RAF Fairford","military",51.68,-1.79,"United Kingdom","Forward operating location for US strategic bombers deploying into Europe.",["airbase","bomber"]],
+["Naval Station Rota","military",36.62,-6.35,"Spain","Atlantic gateway base, home to forward-deployed US destroyers with ballistic missile defence.",["naval","bmd"]],
+["Souda Bay","military",35.53,24.15,"Greece","Deep-water Mediterranean naval facility on Crete, valuable for its harbour depth.",["naval"]],
+["Naval Air Station Sigonella","military",37.40,14.92,"Italy","Central Mediterranean air hub for surveillance and logistics across North Africa.",["airbase"]],
+["Whiteman AFB","military",38.73,-93.55,"United States","Sole operational base for the B-2 stealth bomber fleet.",["bomber"]],
+["Barksdale AFB","military",32.50,-93.66,"United States","B-52 base and headquarters of Air Force Global Strike Command.",["bomber","hq"]],
+["Minot AFB","military",48.42,-101.34,"United States","One of two US bases carrying both legs of the air-launched and land-based nuclear forces — B-52s and an ICBM wing over the surrounding missile field.",["icbm","bomber","triad"]],
+["Malmstrom AFB","military",47.50,-111.19,"United States","Controls one of the three US ICBM fields, dispersed across central Montana.",["icbm","triad"]],
+["F.E. Warren AFB","military",41.14,-104.87,"United States","Oversees the third US ICBM field, spread across Wyoming, Nebraska and Colorado. Silos are deliberately dispersed so no single strike can cover them.",["icbm","triad"]],
+["Naval Submarine Base Kings Bay","military",30.80,-81.55,"United States","Atlantic home port for Ohio-class ballistic missile submarines — the survivable leg of the US triad.",["ssbn","triad"]],
+["Naval Base Kitsap–Bangor","military",47.72,-122.71,"United States","Pacific SSBN base. Submarines at sea are the part of any nuclear force that cannot be targeted in advance.",["ssbn","triad"]],
+["HMNB Clyde (Faslane)","military",56.06,-4.82,"United Kingdom","Base for the UK's Vanguard submarines. Britain's entire deterrent is submarine-based, so this one site carries all of it.",["ssbn"]],
+["Île Longue","military",48.30,-4.50,"France","Base for France's ballistic missile submarines, the core of the French deterrent.",["ssbn"]],
+["Gadzhiyevo","military",69.25,33.32,"Russia","Northern Fleet submarine base on the Kola Peninsula, with year-round access to the Atlantic.",["ssbn"]],
+["Severomorsk","military",69.07,33.42,"Russia","Northern Fleet headquarters. Russia's most important naval concentration.",["naval","hq"]],
+["Vilyuchinsk","military",52.93,158.40,"Russia","Pacific Fleet submarine base on Kamchatka, with direct deep-water access to the Pacific.",["ssbn"]],
+["Sevastopol","military",44.62,33.53,"Ukraine / Russia","Black Sea Fleet base. Control of it has driven regional conflict for two centuries.",["naval","contested"]],
+["Baltiysk","military",54.65,19.90,"Russia","Baltic Fleet base in Kaliningrad, a Russian exclave wedged between two NATO members.",["naval","exclave"]],
+["Dombarovsky Missile Area","military",51.10,59.80,"Russia","Silo-based ICBM division in Orenburg oblast, associated with the heaviest Russian missiles.",["icbm"]],
+["Uzhur Missile Area","military",55.30,89.80,"Russia","Another of Russia's silo-based ICBM divisions, in Krasnoyarsk krai.",["icbm"]],
+["Teykovo Missile Area","military",56.85,40.55,"Russia","Base for road-mobile ICBMs. Mobility rather than hardening is what keeps these survivable.",["icbm","mobile"]],
+["Jilantai Area","military",39.78,105.75,"China","Missile training and test area in Inner Mongolia, closely watched by open-source analysts using commercial satellite imagery.",["icbm","test"]],
+["Yumen Silo Field","military",40.40,96.90,"China","One of three large silo fields identified in China's desert northwest from commercial imagery around 2021 — the clearest public sign of a major expansion.",["icbm"]],
+["Hami Silo Field","military",43.00,93.50,"China","Second of the identified silo fields, in Xinjiang.",["icbm"]],
+["Ordos Silo Field","military",40.40,108.00,"China","Third identified field, in Inner Mongolia.",["icbm"]],
+["Yulin Naval Base","military",18.20,109.70,"China","Submarine base on Hainan with tunnel shelters and direct access to the deep South China Sea — where Chinese SSBNs can reach open water.",["ssbn","naval"]],
+["Qingdao Naval Base","military",36.07,120.38,"China","Northern Theater Command naval base and a major submarine facility.",["naval"]],
+["Punggye-ri Test Site","military",41.28,129.09,"North Korea","North Korea's underground nuclear test site, tunnelled into a mountain. Partially demolished in 2018.",["nuclear-test"]],
+["Yongbyon Complex","military",39.80,125.75,"North Korea","North Korea's main nuclear complex — reactor, reprocessing and enrichment.",["nuclear-fuel"]],
+["Lop Nur Test Site","military",40.80,89.60,"China","China's former atmospheric and underground nuclear test site in the Taklamakan.",["nuclear-test"]],
+["Nevada National Security Site","military",37.10,-116.05,"United States","Site of over 900 US nuclear tests. Now used for subcritical experiments and stockpile work.",["nuclear-test"]],
+["Novaya Zemlya","military",73.40,54.80,"Russia","Soviet Arctic test site, where the largest device ever detonated was tested in 1961. Maintained in readiness.",["nuclear-test"]],
+["Semipalatinsk (former)","military",50.10,78.50,"Kazakhstan","The main Soviet test site, closed in 1991. Kazakhstan's renunciation of the inherited arsenal is a rare disarmament case study.",["nuclear-test","historic"]],
+["Pokhran Range","military",27.08,71.75,"India","Site of India's 1974 and 1998 nuclear tests, in the Thar Desert.",["nuclear-test"]],
+["Chagai Hills","military",28.83,64.90,"Pakistan","Site of Pakistan's 1998 tests, conducted weeks after India's.",["nuclear-test"]],
+["Kahuta (KRL)","military",33.60,73.40,"Pakistan","Pakistan's principal uranium enrichment facility, and the centre of the network that later proliferated the technology.",["enrichment"]],
+["Natanz","military",33.72,51.73,"Iran","Iran's main enrichment site. Target of the Stuxnet operation — the first widely known case of code causing physical destruction of industrial equipment.",["enrichment","cyber"]],
+["Fordow","military",34.88,50.99,"Iran","Enrichment facility built inside a mountain specifically to be difficult to strike. Hardening as diplomacy.",["enrichment","hardened"]],
+["Dimona","military",31.00,35.14,"Israel","Reactor complex at the centre of Israel's undeclared nuclear programme, maintained under deliberate ambiguity.",["nuclear","opaque"]],
+["Pantex Plant","military",35.32,-101.56,"United States","Where US nuclear weapons are assembled, disassembled and maintained. Every US warhead passes through here at some point in its life.",["warheads"]],
+["Kirtland Underground Complex","military",35.04,-106.55,"United States","Reported to be the largest nuclear weapons storage facility in the United States.",["storage"]],
+["Y-12 National Security Complex","military",35.98,-84.26,"United States","Handles highly enriched uranium components. Originally built for the Manhattan Project.",["warheads","historic"]],
+["Los Alamos National Laboratory","military",35.88,-106.30,"United States","Where the first nuclear weapons were designed. Still a primary US weapons design laboratory.",["research","historic"]],
+["Lawrence Livermore National Laboratory","military",37.69,-121.70,"United States","The second US weapons design lab, and home of the fusion ignition experiments at the National Ignition Facility.",["research"]],
+["Sarov (VNIIEF)","military",54.93,43.32,"Russia","Russia's principal nuclear weapons design centre, a closed city omitted from Soviet maps.",["research","closed-city"]],
+["Mayak Production Association","military",55.70,60.80,"Russia","Plutonium production and reprocessing site. The 1957 Kyshtym accident there was among the worst nuclear disasters ever.",["reprocessing"]],
+["Sellafield","military",54.42,-3.50,"United Kingdom","Reprocessing and waste site holding one of the world's largest civil plutonium stockpiles. Decommissioning it is a multi-century project.",["reprocessing","waste"]],
+["La Hague","military",49.68,-1.88,"France","The largest spent nuclear fuel reprocessing plant in the world, central to France's closed fuel cycle.",["reprocessing"]],
+["Rokkasho","military",40.96,141.35,"Japan","Japanese reprocessing plant, notable because Japan is the only non-nuclear-weapon state operating one at scale.",["reprocessing"]],
+["Cheyenne Mountain Complex","military",38.74,-104.85,"United States","Hardened command centre inside a granite mountain, built to survive a nuclear strike and still function.",["c2","hardened"]],
+["Fort Meade (NSA / CYBERCOM)","military",39.11,-76.77,"United States","Headquarters of American signals intelligence and military cyber operations.",["sigint","cyber","hq"]],
+["Pine Gap","military",-23.80,133.74,"Australia","Joint US–Australian satellite ground station in the centre of the continent, chosen so that no ship or aircraft can intercept its signals. Central to missile launch detection.",["sigint","early-warning"]],
+["RAF Menwith Hill","military",54.01,-1.69,"United Kingdom","Large satellite intelligence ground station in Yorkshire, part of the same network.",["sigint"]],
+["Pituffik Space Base","military",76.53,-68.70,"Greenland","Northernmost US base. Its radar watches the polar approach — the shortest trajectory between Russia and North America.",["early-warning","arctic"]],
+["RAF Fylingdales","military",54.36,-0.67,"United Kingdom","Ballistic missile early warning radar covering the northern approaches to Europe.",["early-warning","radar"]],
+["Beale AFB","military",39.14,-121.44,"United States","Phased-array early warning radar covering the Pacific approach, plus high-altitude reconnaissance aircraft.",["early-warning","radar"]],
+["Clear Space Force Station","military",64.29,-149.19,"United States","Alaskan early warning radar, positioned on the polar approach.",["early-warning","radar"]],
+["Bandar Abbas","military",27.15,56.20,"Iran","Iranian naval headquarters directly on the Strait of Hormuz.",["naval","hq"]],
+["Gwadar","military",25.12,62.32,"Pakistan","Chinese-financed deep-water port near Hormuz, and the maritime end of the China–Pakistan Economic Corridor.",["port","bri","dual-use"]],
+["Hambantota","military",6.12,81.10,"Sri Lanka","Deep-water port on the Indian Ocean trunk route, leased to a Chinese operator for 99 years after debt restructuring. The standard reference case in arguments about infrastructure lending.",["port","bri","contested"]],
+["INS Varsha (Rambilli)","military",17.50,82.90,"India","Under-construction submarine base intended to give India's ballistic missile submarines protected access to the Bay of Bengal.",["ssbn"]],
+["Karwar (INS Kadamba)","military",14.81,74.13,"India","India's newest major naval base, built on the west coast to reduce concentration at Mumbai.",["naval"]],
+["Cam Ranh Bay","military",11.98,109.22,"Vietnam","One of the finest natural deep-water harbours in Asia, used in turn by France, the US and the USSR, now deliberately kept non-aligned.",["naval","historic"]],
+["Subic Bay","military",14.79,120.28,"Philippines","Former major US base, now again available to US forces under expanded access arrangements.",["naval"]],
+["Changi Naval Base","military",1.32,103.99,"Singapore","Built with a pier able to take a US aircraft carrier — a small state making itself useful to a large one.",["naval"]],
+["RAAF Base Darwin","military",-12.44,130.87,"Australia","Northern Australian base hosting rotational US Marine deployments.",["airbase"]],
+["HMAS Stirling","military",-32.23,115.68,"Australia","West Australian naval base intended to host rotational US and UK submarines under AUKUS.",["naval","aukus"]],
+["Toulon Naval Base","military",43.10,5.93,"France","France's main Mediterranean naval base and home port of its aircraft carrier.",["naval"]],
+["HMNB Portsmouth","military",50.80,-1.09,"United Kingdom","Home port of the Royal Navy's aircraft carriers, in continuous naval use for over 800 years.",["naval","historic"]]
+];
+/* ==================================================================
+   ENGINE
+   CesiumJS streaming Google Photorealistic 3D Tiles, with a keyless
+   Esri satellite globe as the fallback surface. The curated site list
+   above is the payload; everything below is projection and camera.
+   ================================================================== */
+const CESIUM_VER = "1.144.0";
+const CDN = "https://unpkg.com/cesium@" + CESIUM_VER + "/Build/Cesium/";
+window.CESIUM_BASE_URL = CDN;
+
+const $ = id => document.getElementById(id);
+const MOBILE  = matchMedia("(pointer:coarse)").matches || innerWidth < 780;
+const REDUCED = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+/* ---------- sites ---------- */
+const SITES = RAW.map((r,i)=>({
+  id:i, name:r[0], cat:r[1], lat:r[2], lon:r[3],
+  country:r[4], note:r[5], tags:r[6],
+  hay:(r[0]+" "+r[4]+" "+r[5]+" "+r[6].join(" ")+" "+CATS[r[1]].label).toLowerCase()
+}));
+/* brighter keys than the CATS print colours, for a dark sky */
+const HEX = {energy:"#ffa94d",transport:"#4dc4e8",digital:"#b98ce6",
+             space:"#4fddaa",military:"#ff7070",choke:"#ffd43b"};
+
+const S = {
+  mode:"globe", on:new Set(Object.keys(CATS)), q:"", sel:null,
+  spin:false, sun:false, surface:"none"
+};
+let VIS = [];
+
+/* ==================================================================
+   CREDENTIALS
+   Never hardcoded. Query string wins, then localStorage, then the
+   setup panel. Query tokens are stripped from the URL so a shared
+   link does not carry them.
+   ================================================================== */
+const LS = {
+  get(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } },
+  set(k,v){ try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); }catch(e){} }
+};
+const CREDS = {ion:"", gkey:""};
+
+function resolveCreds(){
+  try{
+    const u = new URL(location.href);
+    const qi = u.searchParams.get("ion"), qg = u.searchParams.get("gkey");
+    let strip = false;
+    if(qi){ CREDS.ion = qi.trim();  LS.set("atlas.ionToken", CREDS.ion);  u.searchParams.delete("ion");  strip = true; }
+    if(qg){ CREDS.gkey = qg.trim(); LS.set("atlas.googleKey", CREDS.gkey); u.searchParams.delete("gkey"); strip = true; }
+    if(strip) history.replaceState(null, "", u.pathname + u.search + u.hash);
+  }catch(e){}
+  if(!CREDS.ion)  CREDS.ion  = LS.get("atlas.ionToken");
+  if(!CREDS.gkey) CREDS.gkey = LS.get("atlas.googleKey");
+}
+
+/* ==================================================================
+   BOOT
+   ================================================================== */
+let viewer = null, tileset = null, handler = null;
+const ENT = new Map();          // site id -> Cesium entity
+let flightId = 0;
+
+function bootText(t,s){
+  const b = $("boot");
+  b.classList.remove("off");
+  b.querySelector(".bt").textContent = t;
+  b.querySelector(".bs").textContent = s;
+}
+
+function loadEngine(){
+  return new Promise((res,rej)=>{
+    if(window.Cesium) return res();
+    const l = document.createElement("link");
+    l.rel = "stylesheet"; l.href = CDN + "Widgets/widgets.css";
+    document.head.appendChild(l);
+    const s = document.createElement("script");
+    s.src = CDN + "Cesium.js"; s.async = true;
+    s.onload  = ()=> window.Cesium ? res() : rej(new Error("The 3D engine loaded but did not initialise."));
+    s.onerror = ()=> rej(new Error("Could not reach the 3D engine. Check your connection and reload."));
+    document.head.appendChild(s);
+  });
+}
+
+async function boot(){
+  resolveCreds();
+  buildChips();
+  wireUI();
+  refresh();
+
+  try{
+    await loadEngine();
+  }catch(e){
+    bootText("Engine unavailable", e.message);
+    return;
+  }
+
+  bootText("Acquiring imagery", "Starting the globe.");
+  startViewer();
+  await loadSurface();
+  addSites();
+  homeView(false);
+  refresh();
+  $("boot").classList.add("off");
+
+  if(!CREDS.ion && !CREDS.gkey) openSetup();
+}
+
+/* ==================================================================
+   VIEWER
+   ================================================================== */
+function startViewer(){
+  const esri = new Cesium.UrlTemplateImageryProvider({
+    url:"https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    maximumLevel:19,
+    credit:new Cesium.Credit("Imagery © Esri, Maxar, Earthstar Geographics")
+  });
+
+  viewer = new Cesium.Viewer("cv",{
+    baseLayer:new Cesium.ImageryLayer(esri),
+    baseLayerPicker:false, timeline:false, animation:false, geocoder:false,
+    homeButton:false, sceneModePicker:false, navigationHelpButton:false,
+    fullscreenButton:false, infoBox:false, selectionIndicator:false,
+    requestRenderMode:true, maximumRenderTimeChange:Infinity
+  });
+
+  const sc = viewer.scene;
+  sc.globe.baseColor = Cesium.Color.fromCssColorString("#0a1e30");
+  sc.globe.depthTestAgainstTerrain = true;
+  sc.backgroundColor = Cesium.Color.fromCssColorString("#04070e");
+  sc.fog.enabled = true;
+  sc.highDynamicRange = false;
+
+  viewer.useBrowserRecommendedResolution = false;
+  viewer.resolutionScale = MOBILE ? 1 : Math.min(devicePixelRatio || 1, 2);
+
+  handler = new Cesium.ScreenSpaceEventHandler(sc.canvas);
+  handler.setInputAction(onPick, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+  viewer.camera.percentageChanged = 0.08;
+  viewer.camera.changed.addEventListener(status);
+
+  /* any deliberate gesture cancels the cinematic orbit */
+  sc.canvas.addEventListener("pointerdown", stopOrbit);
+  sc.canvas.addEventListener("wheel", stopOrbit, {passive:true});
+}
+
+/* requestRenderMode saves a great deal of battery, but hand-driven
+   preRender animations do not trigger renders on their own. Anything
+   that animates holds the flag down and releases it, counted so two
+   animations cannot leave it stuck. */
+let contDepth = 0;
+function setContinuous(on){
+  contDepth = Math.max(0, contDepth + (on ? 1 : -1));
+  if(!viewer) return;
+  viewer.scene.requestRenderMode = contDepth === 0;
+  if(contDepth === 0) viewer.scene.requestRender();
+}
+const rr = ()=>{ if(viewer) viewer.scene.requestRender(); };
+
+/* ==================================================================
+   SURFACE
+   ================================================================== */
+async function loadSurface(){
+  if(CREDS.ion)  Cesium.Ion.defaultAccessToken = CREDS.ion;
+  if(CREDS.gkey) Cesium.GoogleMaps.defaultApiKey = CREDS.gkey;
+
+  if(!CREDS.ion && !CREDS.gkey){
+    useFallback("Satellite imagery only. Add a token for photorealistic 3D terrain and buildings.");
+    return;
+  }
+  try{
+    tileset = await Cesium.createGooglePhotorealistic3DTileset();
+    tileset.maximumScreenSpaceError = MOBILE ? 32 : 16;
+    viewer.scene.primitives.add(tileset);
+    viewer.scene.globe.show = false;
+    S.surface = "photoreal";
+    banner("");
+  }catch(e){
+    console.warn("Photorealistic tiles unavailable:", e);
+    useFallback("Photorealistic tiles refused the credential. Falling back to satellite imagery.");
+  }
+}
+
+function useFallback(msg){
+  S.surface = "imagery";
+  if(tileset){ viewer.scene.primitives.remove(tileset); tileset = null; }
+  viewer.scene.globe.show = true;
+  banner(msg);
+}
+
+function banner(msg){
+  const b = $("banner");
+  b.querySelector(".bmsg").textContent = msg || "";
+  b.classList.toggle("on", !!msg);
+}
+
+/* ==================================================================
+   SITE ENTITIES
+   disableDepthTestDistance on every graphic is what keeps markers
+   from being swallowed by Google's building mesh.
+   ================================================================== */
+const RINGS = {};
+function ringURL(hex){
+  if(RINGS[hex]) return RINGS[hex];
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  g.globalAlpha = .85; g.strokeStyle = hex; g.lineWidth = 4;
+  g.beginPath(); g.arc(32,32,21,0,6.283); g.stroke();
+  g.globalAlpha = 1;
+  g.fillStyle = hex; g.beginPath(); g.arc(32,32,8,0,6.283); g.fill();
+  g.strokeStyle = "rgba(4,7,14,.85)"; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(32,32,8,0,6.283); g.stroke();
+  return RINGS[hex] = c.toDataURL();
+}
+
+const LABEL_NEAR = 1.2e6, LABEL_FAR = 1.7e6;
+
+function addSites(){
+  const dark = Cesium.Color.fromCssColorString("#04070e");
+  for(const s of SITES){
+    const o = {
+      id:"site-" + s.id,
+      position:Cesium.Cartesian3.fromDegrees(s.lon, s.lat),
+      label:{
+        text:s.name,
+        font:'500 12px ui-monospace, Menlo, monospace',
+        pixelOffset:new Cesium.Cartesian2(14, 0),
+        horizontalOrigin:Cesium.HorizontalOrigin.LEFT,
+        verticalOrigin:Cesium.VerticalOrigin.CENTER,
+        fillColor:Cesium.Color.fromCssColorString("#e8eef4"),
+        showBackground:true,
+        backgroundColor:Cesium.Color.fromCssColorString("rgba(4,7,14,.72)"),
+        backgroundPadding:new Cesium.Cartesian2(6, 4),
+        distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0, LABEL_FAR),
+        translucencyByDistance:new Cesium.NearFarScalar(LABEL_NEAR, 1.0, LABEL_FAR, 0.0),
+        disableDepthTestDistance:Number.POSITIVE_INFINITY
+      }
+    };
+    if(s.cat === "choke"){
+      o.billboard = {
+        image:ringURL(HEX[s.cat]), scale:0.5,
+        disableDepthTestDistance:Number.POSITIVE_INFINITY
+      };
+    }else{
+      o.point = {
+        pixelSize:9, color:Cesium.Color.fromCssColorString(HEX[s.cat]),
+        outlineColor:dark, outlineWidth:2,
+        disableDepthTestDistance:Number.POSITIVE_INFINITY
+      };
+    }
+    ENT.set(s.id, viewer.entities.add(o));
+  }
+}
+
+function hi(id, on){
+  const e = ENT.get(id);
+  if(!e) return;
+  if(e.point){
+    e.point.pixelSize = on ? 15 : 9;
+    e.point.outlineWidth = on ? 3 : 2;
+    e.point.outlineColor = Cesium.Color.fromCssColorString(on ? "#ffffff" : "#04070e");
+  }
+  if(e.billboard) e.billboard.scale = on ? 0.82 : 0.5;
+  if(e.label){
+    e.label.distanceDisplayCondition = on
+      ? new Cesium.DistanceDisplayCondition(0, 6.0e7)
+      : new Cesium.DistanceDisplayCondition(0, LABEL_FAR);
+    e.label.translucencyByDistance = on
+      ? undefined
+      : new Cesium.NearFarScalar(LABEL_NEAR, 1.0, LABEL_FAR, 0.0);
+  }
+}
+
+/* ==================================================================
+   CAMERA
+   Standoff distance and tilt per category. A cable landing wants to
+   be read at building scale; a strait is geography and needs height.
+   ================================================================== */
+const VIEWS = {
+  digital  :{range:1400,   pitch:-38},
+  military :{range:4000,   pitch:-42},
+  transport:{range:5500,   pitch:-42},
+  energy   :{range:7000,   pitch:-45},
+  space    :{range:9000,   pitch:-45},
+  choke    :{range:150000, pitch:-62}
+};
+const siteView = s => VIEWS[s.cat] || {range:5000, pitch:-45};
+
+function goTo(s, close){
+  if(close) closeDrawer();
+  if(!viewer) return;
+  stopOrbit();
+  const v = siteView(s);
+  const centre = Cesium.Cartesian3.fromDegrees(s.lon, s.lat, 0);
+  const my = ++flightId;
+  setContinuous(true);
+  viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(centre, 1), {
+    offset:new Cesium.HeadingPitchRange(
+      Cesium.Math.toRadians(35), Cesium.Math.toRadians(v.pitch), v.range),
+    duration: REDUCED ? 0.6 : 3.0,
+    easingFunction: Cesium.EasingFunction.QUINTIC_IN_OUT,
+    complete:()=>{ setContinuous(false); if(my === flightId) startOrbit(s); },
+    cancel:()=>{ setContinuous(false); }
+  });
+}
+
+let orbitTick = null, orbitState = null;
+function startOrbit(s){
+  if(REDUCED || !viewer) return;
+  stopOrbit();
+  const v = siteView(s);
+  orbitState = {
+    centre:Cesium.Cartesian3.fromDegrees(s.lon, s.lat, 0),
+    heading:viewer.camera.heading,
+    pitch:Cesium.Math.toRadians(v.pitch),
+    range:v.range
+  };
+  orbitTick = ()=>{
+    orbitState.heading += 0.0016;          /* ~65 s a revolution at 60fps */
+    viewer.camera.lookAt(orbitState.centre,
+      new Cesium.HeadingPitchRange(orbitState.heading, orbitState.pitch, orbitState.range));
+  };
+  viewer.scene.preRender.addEventListener(orbitTick);
+  setContinuous(true);
+}
+
+/* lookAt locks the camera to a reference frame — failing to reset the
+   transform on the way out leaves every later navigation broken. */
+function stopOrbit(){
+  if(!orbitTick) return;
+  viewer.scene.preRender.removeEventListener(orbitTick);
+  orbitTick = null; orbitState = null;
+  viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+  setContinuous(false);
+}
+
+let spinTick = null;
+function setSpin(on){
+  S.spin = on;
+  $("spin").setAttribute("aria-pressed", String(on));
+  if(!viewer) return;
+  if(on && !spinTick){
+    stopOrbit();
+    spinTick = ()=>{
+      if(viewer.camera.positionCartographic.height < 2.0e6) return;
+      viewer.camera.rotate(Cesium.Cartesian3.UNIT_Z, -0.0009);
+    };
+    viewer.scene.preRender.addEventListener(spinTick);
+    setContinuous(true);
+  }else if(!on && spinTick){
+    viewer.scene.preRender.removeEventListener(spinTick);
+    spinTick = null;
+    setContinuous(false);
+  }
+}
+
+function homeView(animate){
+  if(!viewer) return;
+  stopOrbit();
+  const dest = Cesium.Cartesian3.fromDegrees(20, 22, 2.4e7);
+  if(animate) viewer.camera.flyTo({destination:dest, duration:1.5});
+  else viewer.camera.setView({destination:dest});
+  rr();
+}
+
+function zoom(inward){
+  if(!viewer) return;
+  stopOrbit();
+  const d = Math.max(80, viewer.camera.positionCartographic.height * 0.45);
+  inward ? viewer.camera.zoomIn(d) : viewer.camera.zoomOut(d);
+  rr();
+}
+
+function status(){
+  if(!viewer){ $("status").textContent = "—"; return; }
+  const c = viewer.camera.positionCartographic;
+  if(!c){ return; }
+  const lat = Cesium.Math.toDegrees(c.latitude);
+  const lon = Cesium.Math.toDegrees(c.longitude);
+  const h = c.height;
+  const alt = h >= 1000 ? (h/1000).toFixed(h >= 10000 ? 0 : 1) + " km"
+                        : Math.max(0, Math.round(h)) + " m";
+  $("status").textContent =
+    (lat>=0?"N":"S") + Math.abs(lat).toFixed(1) + "° " +
+    (lon>=0?"E":"W") + Math.abs(lon).toFixed(1) + "°  ·  ALT " + alt +
+    "  ·  " + VIS.length + " of " + SITES.length;
+}
+
+function onPick(m){
+  const picked = viewer.scene.pick(m.position);
+  if(Cesium.defined(picked) && picked.id instanceof Cesium.Entity &&
+     typeof picked.id.id === "string" && picked.id.id.indexOf("site-") === 0){
+    const id = parseInt(picked.id.id.slice(5), 10);
+    select(id);
+    return;
+  }
+  select(null);
+}
+
+/* ==================================================================
+   MODES
+   Photorealistic tiles are a 3D-only primitive; 2D falls back to the
+   imagery globe, which is present either way.
+   ================================================================== */
+function setMode(m){
+  if(S.mode === m || !viewer) return;
+  S.mode = m;
+  $("mGlobe").setAttribute("aria-pressed", String(m === "globe"));
+  $("mFlat").setAttribute("aria-pressed", String(m === "flat"));
+  $("spin").style.opacity = m === "globe" ? "1" : ".35";
+  $("sun").style.opacity  = m === "globe" ? "1" : ".35";
+  stopOrbit();
+  if(S.spin) setSpin(false);
+
+  const dur = REDUCED ? 0 : 1.2;
+  if(m === "flat"){
+    if(tileset) tileset.show = false;
+    viewer.scene.globe.show = true;
+    viewer.scene.morphTo2D(dur);
+  }else{
+    viewer.scene.morphTo3D(dur);
+    setTimeout(()=>{
+      if(S.mode !== "globe" || !tileset) return;
+      tileset.show = true;
+      viewer.scene.globe.show = false;
+      rr();
+    }, (dur * 1000) + 120);
+  }
+  rr();
+}
+
+function setSun(on){
+  S.sun = on;
+  $("sun").setAttribute("aria-pressed", String(on));
+  if(!viewer) return;
+  viewer.scene.globe.enableLighting = on;
+  viewer.scene.globe.dynamicAtmosphereLighting = on;
+  if(on) viewer.clock.currentTime = Cesium.JulianDate.now();
+  rr();
+}
+
+/* ==================================================================
+   SELECTION
+   ================================================================== */
+function select(id){
+  if(S.sel !== null) hi(S.sel, false);
+  S.sel = id;
+  const sh = $("sheet");
+  if(id === null){ sh.classList.remove("on"); renderList(); rr(); return; }
+
+  hi(id, true);
+  const s = SITES[id];
+  $("sSw").style.background = HEX[s.cat];
+  $("sCat").textContent = CATS[s.cat].label + " · " + s.country;
+  $("sName").textContent = s.name;
+  $("sCoord").textContent =
+    Math.abs(s.lat).toFixed(2) + "° " + (s.lat>=0?"N":"S") + "   " +
+    Math.abs(s.lon).toFixed(2) + "° " + (s.lon>=0?"E":"W");
+  $("sNote").textContent = s.note;
+
+  const hint = coverageHint(s);
+  $("sTags").innerHTML =
+    s.tags.map(t=>'<span class="tag">' + t + '</span>').join("") +
+    (hint ? '<div class="shint">' + hint + '</div>' : "");
+
+  sh.classList.add("on");
+  renderList(); rr();
+}
+
+/* Honest about what the imagery can and cannot show, rather than
+   leaving the user hunting for buildings that were never built. */
+function coverageHint(s){
+  if(S.surface !== "photoreal")
+    return "Satellite imagery only — add a token for photorealistic 3D.";
+  if(s.cat === "choke")
+    return "A chokepoint is geography, not architecture — expect water and coastline, not buildings.";
+  if(s.tags.some(t=>["oil","gas","minerals","icbm","nuclear-test","shale"].indexOf(t) >= 0))
+    return "Remote site. Google's photogrammetry covers built-up areas, so this is likely imagery over terrain.";
+  return "";
+}
+
+/* ==================================================================
+   UI
+   ================================================================== */
+const chips = $("chips");
+function buildChips(){
+  chips.innerHTML = '<button class="chip" id="chAll" aria-pressed="true" style="color:var(--text)">All layers</button>';
+  for(const k in CATS){
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.setAttribute("aria-pressed", "true");
+    b.style.color = HEX[k];
+    b.innerHTML = '<span class="sw" style="background:' + HEX[k] + '"></span>' +
+      '<span>' + CATS[k].label + '</span><span class="ct" id="ct_' + k + '"></span>';
+    b.onclick = ()=>{
+      S.on.has(k) ? S.on.delete(k) : S.on.add(k);
+      b.setAttribute("aria-pressed", String(S.on.has(k)));
+      refresh();
+    };
+    chips.appendChild(b);
+  }
+  $("chAll").onclick = ()=>{
+    const all = S.on.size === Object.keys(CATS).length;
+    S.on = all ? new Set() : new Set(Object.keys(CATS));
+    [...chips.querySelectorAll(".chip")].forEach((b,i)=>{
+      if(i > 0) b.setAttribute("aria-pressed", String(!all));
+    });
+    refresh();
+  };
+}
+
+function renderList(){
+  const list = $("list");
+  list.innerHTML = "";
+  const arr = VIS.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  $("none").style.display = arr.length ? "none" : "block";
+  const frag = document.createDocumentFragment();
+  arr.forEach(s=>{
+    const d = document.createElement("div");
+    d.className = "row" + (S.sel === s.id ? " on" : "");
+    d.innerHTML = '<span class="sw" style="background:' + HEX[s.cat] + '"></span>' +
+      '<span><div class="nm">' + s.name + '</div><div class="mt">' + s.country + '</div></span>';
+    d.onclick = ()=>{ select(s.id); goTo(s, true); };
+    frag.appendChild(d);
+  });
+  list.appendChild(frag);
+}
+
+function refresh(){
+  const q = S.q.trim().toLowerCase();
+  VIS = SITES.filter(s=> S.on.has(s.cat) && (!q || s.hay.includes(q)));
+  if(ENT.size){
+    const ok = new Set(VIS.map(s=>s.id));
+    ENT.forEach((e,id)=>{ e.show = ok.has(id); });
+  }
+  for(const k in CATS){
+    const el = $("ct_" + k);
+    if(el) el.textContent = SITES.filter(s=>s.cat === k).length;
+  }
+  renderList(); status(); rr();
+}
+
+const openDrawer  = ()=>{ $("drawer").classList.add("on");    $("scrim").classList.add("on"); };
+const closeDrawer = ()=>{ $("drawer").classList.remove("on"); $("scrim").classList.remove("on"); };
+
+/* ---------- setup panel ---------- */
+function openSetup(){
+  $("ionIn").value  = CREDS.ion;
+  $("gkeyIn").value = CREDS.gkey;
+  $("setup").classList.add("on");
+}
+const closeSetup = ()=> $("setup").classList.remove("on");
+
+function wireUI(){
+  $("q").oninput = e=>{ S.q = e.target.value; refresh(); };
+  $("openDrawer").onclick  = openDrawer;
+  $("closeDrawer").onclick = closeDrawer;
+  $("scrim").onclick = closeDrawer;
+  $("x").onclick = ()=> select(null);
+
+  $("mGlobe").onclick = ()=> setMode("globe");
+  $("mFlat").onclick  = ()=> setMode("flat");
+
+  $("zin").onclick  = ()=> zoom(true);
+  $("zout").onclick = ()=> zoom(false);
+  $("home").onclick = ()=>{ select(null); homeView(true); };
+  $("spin").onclick = ()=> setSpin(!S.spin);
+  $("sun").onclick  = ()=> setSun(!S.sun);
+  $("keys").onclick = openSetup;
+
+  $("bannerAct").onclick = openSetup;
+  $("setupX").onclick    = closeSetup;
+  $("setupSkip").onclick = closeSetup;
+  $("setupSave").onclick = ()=>{
+    LS.set("atlas.ionToken",  $("ionIn").value.trim());
+    LS.set("atlas.googleKey", $("gkeyIn").value.trim());
+    location.reload();
+  };
+  $("setupClear").onclick = ()=>{
+    LS.set("atlas.ionToken", "");
+    LS.set("atlas.googleKey", "");
+    location.reload();
+  };
+
+  $("reviseBtn").onclick = ()=>{ $("quiz").classList.add("on"); newQ(); };
+  $("qNext").onclick = newQ;
+  $("qQuit").onclick = ()=> $("quiz").classList.remove("on");
+  $("qShow").onclick = ()=>{
+    $("quiz").classList.remove("on");
+    if(QA){ select(QA.id); goTo(QA, true); }
+  };
+
+  document.addEventListener("keydown", e=>{
+    if(e.key !== "Escape") return;
+    if($("setup").classList.contains("on")){ closeSetup(); return; }
+    $("quiz").classList.remove("on");
+    closeDrawer();
+    select(null);
+  });
+}
+
+/* ==================================================================
+   REVISE
+   ================================================================== */
+let QA = null, right = 0, asked = 0;
+
+function newQ(){
+  const pool = VIS.length >= 8 ? VIS : SITES;
+  QA = pool[Math.floor(Math.random() * pool.length)];
+  const others = SITES.filter(s=> s.id !== QA.id && s.cat === QA.cat);
+  const picks = [];
+  while(picks.length < 3 && others.length)
+    picks.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
+  const opts = [QA, ...picks].sort(()=> Math.random() - 0.5);
+  $("qPrompt").textContent = QA.note;
+  $("qMeta").textContent = CATS[QA.cat].label + " — " + QA.country;
+  $("qNote").style.display = "none";
+  const box = $("qOpts");
+  box.innerHTML = "";
+  opts.forEach(o=>{
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.textContent = o.name;
+    b.onclick = ()=> answer(o, b);
+    box.appendChild(b);
+  });
+}
+
+function answer(pick, btn){
+  [...$("qOpts").children].forEach(b=>{
+    b.disabled = true;
+    if(b.textContent === QA.name) b.classList.add("right");
+  });
+  asked++;
+  if(pick.id === QA.id) right++;
+  else{
+    btn.classList.add("wrong");
+    $("qNote").textContent = QA.name + " — " + QA.country + ".";
+    $("qNote").style.display = "block";
+  }
+  $("score").textContent = right + " / " + asked;
+}
+
+/* ==================================================================
+   GO
+   ================================================================== */
+boot();
+
+</script>
+</body>
+</html>
